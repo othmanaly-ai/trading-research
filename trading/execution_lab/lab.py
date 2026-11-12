@@ -32,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 
 from trading.costs import BASE, CostModel
 from trading.execution_lab import ledger as L
+from trading.execution_lab import session_limits as SL
 from trading.execution_lab.fake_broker import BrokerUnavailable, ConnectionLost, FakeBroker
 from trading.execution_lab.intents import LAB_SYNTHETIC, IntentSource, source_refusal
 from trading.execution_lab.policy import APPROVED, ExecutionPolicy, describe_missing
@@ -89,12 +90,16 @@ def _ts(s: str) -> datetime:
 
 class Lab:
     def __init__(self, ledger: L.Ledger, broker, clock: Clock, config: LabConfig | None = None,
-                 restart: bool = False, policy: ExecutionPolicy = APPROVED, entry_controls=None):
+                 restart: bool = False, policy: ExecutionPolicy = APPROVED, entry_controls=None,
+                 session_limits: SL.SessionLimits | None = None):
         self.ledger, self.broker, self.clock = ledger, broker, clock
         # Injected session controls (kill switch, paper-only account checks): a callable returning blocking reasons.
         # Checked when an entry is validated AND again immediately before it is sent. Entries only: cancels,
         # protective stops, reconciliation and the emergency stop are never blocked by it.
         self.entry_controls = entry_controls
+        # Injected session limits (trading/execution_lab/session_limits.py): None = not a supervised session (the
+        # offline scenarios). A supervised paper session must pass them; unset values block entries.
+        self.session_limits = session_limits
         self.cfg = config or LabConfig()
         self.policy = policy
         self.cv = f"{self.cfg.version()}+{policy.version()}"
@@ -105,6 +110,23 @@ class Lab:
                   event_id=f"start:{n + 1}")
         if hasattr(broker, "know"):        # a stateless broker port (paper adapter) relearns our order ids from the ledger
             broker.know({o.order_id: o.broker_order_id for o in self.state()["orders"].values() if o.broker_order_id})
+
+    def _session_limit_reasons(self, st: dict, symbol: str, qty: int, ref_price: float) -> list[str]:
+        if self.session_limits is None:
+            return []
+        return SL.entry_reasons(st, self.ledger.events(), self.session_limits, self.cfg.start_cash, symbol, qty, ref_price,
+                                protection_method=self.policy.protection_method)
+
+    def enforce_session_limits(self) -> list[str]:
+        """Stop conditions from the session limits. The first breach records the emergency stop (entries blocked,
+        live entries asked to cancel); remaining exposure is left to the owner's decision A6. Returns the breaches."""
+        if self.session_limits is None:
+            return []
+        st = self.state()
+        found = SL.breaches(st, self.ledger.events(), self.session_limits, self.cfg.start_cash)
+        if found and not st["flags"]["emergency_stop"]:
+            self.emergency_stop("SESSION LIMIT BREACH: " + "; ".join(found))
+        return found
 
     def _control_reasons(self) -> list[str]:
         if self.entry_controls is None:
@@ -125,6 +147,7 @@ class Lab:
 
     def mark(self, symbol: str, price: float) -> None:
         self._evt("mark", {"symbol": symbol, "price": price, "synthetic": True})
+        self.enforce_session_limits()
 
     # ---------------------------------------------------------------- risk (reused definitions, state from records)
     def risk_state(self) -> RiskState:
@@ -155,6 +178,7 @@ class Lab:
         if refusal:
             reasons.append(refusal)
         reasons += self._control_reasons()
+        reasons += self._session_limit_reasons(st, symbol, qty, ref_price)
         reasons += describe_missing(self.policy.missing("entry"))
         reasons += [f"POLICY INVALID: {x}" for x in self.policy.invalid()]
         pol = self.policy
@@ -227,12 +251,16 @@ class Lab:
         o = self.state()["orders"][cid]
         if o.state != L.VALIDATED:          # never resubmit: an id that has been submitted is only reconciled
             return {"order_id": cid, "submitted": False, "reasons": [f"not resubmitted: order is {o.state}"]}
-        if o.purpose == "entry":
-            late = self._control_reasons()                 # the state may have changed since validation
-            if late:
-                self._evt("blocked", {"reasons": late, "stage": "send-time controls (nothing sent)"}, cid,
-                          f"blocked-send:{cid}")
-                return {"order_id": cid, "submitted": False, "reasons": late}
+        if o.purpose == "entry":                          # the state may have changed since validation
+            late = self._control_reasons() + self._session_limit_reasons(self.state(), symbol, qty, o.ref_price)
+        elif self.session_limits is not None:             # exits and protective stops: the authorized order budget
+            late = SL.budget_reasons(self.state(), self.ledger.events(), self.session_limits, self.cfg.start_cash, "order")
+        else:
+            late = []
+        if late:
+            self._evt("blocked", {"reasons": late, "stage": "send-time controls (nothing sent)"}, cid,
+                      f"blocked-send:{cid}")
+            return {"order_id": cid, "submitted": False, "reasons": late}
         self._evt("submit_requested", {"symbol": symbol, "side": side, "qty": qty, "spec": spec,
                                        "note": "recorded BEFORE the broker call"}, cid, f"submit:{cid}")
         _crash("after_submit_record_before_send")
@@ -346,6 +374,7 @@ class Lab:
                 dup += 1
             if u["kind"] == "fill" and i < len(updates) - 1:
                 _crash("during_partial_fills")
+        self.enforce_session_limits()
         return {"ok": True, "stored": stored, "duplicates": dup}
 
     def cancel(self, cid: str, why: str = "") -> dict:
@@ -356,6 +385,13 @@ class Lab:
         # adapter) must never reuse an earlier request's event id, or its evidence would be filed as a duplicate.
         n = sum(1 for e in self.ledger.events() if e["order_id"] == cid and e["kind"] in
                 ("cancel_requested", "cancel_request_failed", "cancel_rejected")) + 1
+        if self.session_limits is not None:               # the authorized cancellation budget (risk-reducing, never UNSET-blocked)
+            refused = SL.budget_reasons(self.state(), self.ledger.events(), self.session_limits, self.cfg.start_cash,
+                                        "cancel")
+            if refused:
+                self._evt("cancel_refused", {"reasons": refused, "why": why, "note": "nothing sent"}, cid,
+                          f"cancelrefused:{cid}:{n}")
+                return {"order_id": cid, "requested": False, "status": "REFUSED: " + refused[0]}
         try:
             r = self.broker.request_cancel(cid) or {"status": "requested"}
         except BrokerUnavailable as exc:
@@ -492,6 +528,10 @@ class Lab:
         self._evt("stop_action", {"step": "block_new_entries", "status": "DONE", "detail": "local flag; blocks entries in "
                                   "this process only and proves nothing about the broker"})
         for o in [o for o in self.state()["orders"].values() if o.state in L.LIVE and o.purpose == "entry"]:
+            if o.state == L.CANCEL_PENDING:            # already requested: re-read for confirmation, never re-request
+                self._evt("stop_action", {"step": "request_cancellation", "order_id": o.order_id,
+                                          "status": "ALREADY REQUESTED", "detail": "awaiting broker confirmation"})
+                continue
             r = self.cancel(o.order_id, "emergency stop")
             self._evt("stop_action", {"step": "request_cancellation", "order_id": o.order_id,
                                       "status": "REQUESTED" if r["requested"] else "FAILED", "detail": r["status"]})
@@ -512,7 +552,8 @@ def stop_report(st: dict, events: list[dict], policy: ExecutionPolicy | None = N
     for cid in targets:
         o = orders[cid]
         req = [a for a in st["stop_actions"] if a.get("order_id") == cid]
-        delivered = any(e["kind"] == "cancel_requested" and e["order_id"] == cid and e["seq"] > stop_seq for e in events)
+        # a request delivered before the stop counts: it was not re-sent (an unconfirmed cancellation is re-read)
+        delivered = any(e["kind"] == "cancel_requested" and e["order_id"] == cid for e in events)
         if o.state == L.CANCELLED:
             conf = "CONFIRMED by broker"
         elif o.state == L.FILLED:
@@ -520,7 +561,8 @@ def stop_report(st: dict, events: list[dict], policy: ExecutionPolicy | None = N
         elif o.state == L.UNKNOWN:
             conf = "UNRESOLVED: outcome unknown"
         else:
-            conf = "PENDING: no broker confirmation" if delivered else "NOT DELIVERED: request failed"
+            conf = ("PENDING: no broker confirmation" if delivered else
+                    "NOT DELIVERED: " + (str(req[-1].get("detail") or "request failed") if req else "request failed"))
         if conf.startswith(("PENDING", "UNRESOLVED", "NOT DELIVERED")):
             unresolved.append(f"{cid}: {conf}")
         cancel_rows.append({"order_id": cid, "requested": "DELIVERED" if delivered else req[-1]["status"] if req else "-",

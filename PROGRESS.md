@@ -1100,6 +1100,50 @@ pipeline -> watch progress -> cancel if needed -> open the report.
   - paper-test limits (owner choices);
   - written authorization (absent).
 
+## 2026-11-12: dry-run result, session limits, release checklist (nothing committed; nothing sent)
+
+- **Dry run 2026-11-12: INCOMPLETE.**
+  - Reasons: I2 late start (first run 09:30:21 ET) and I3 (no final pre-open check). The PC was shut down at 01:04 ET
+    and startup ran at 09:30 ET.
+  - Everything else in the report passed: 385 of 385 decisions, all denied; no heartbeat gaps; 13 clock checks OK;
+    worker alive 100%; broker exposure VERIFIED_NONE at 09:30 and 15:55; fingerprint `6cc6999855edd4f1`.
+  - Monitoring report 2026-11-12 FINALIZED: 0 downtime, 0 request failures, 0 unresolved anomalies.
+  - Under the existing rules the streak resets to 0. The authoritative count still needs the acceptance command in a
+    normal PowerShell window; it was not run here. Earliest acceptance: after the 2026-11-19 close.
+- **Implemented and verified OFFLINE: session limits** (`trading/execution_lab/session_limits.py`; wired into
+  `trading/execution_lab/lab.py` and the paper-session preflight, which now has 10 checks).
+  - The limits: position, open orders, exposure, test loss, total orders, cancel requests.
+  - Every value is UNSET, and unset blocks entries. They are checked at validation and again before sending.
+  - A breach records the emergency stop. Risk-reducing writes stay inside the authorized totals or are refused and
+    escalated.
+  - Totals are rebuilt from the ledger after a fresh-process restart (subprocess test).
+  - **Pre-commit review of budgets versus emergency cleanup: 2 defects confirmed and fixed.**
+    - **D1:** one shared order budget let an entry take the slot its own exit needed.
+    - **D2:** a planned cancel could spend the last request, so the emergency stop could not cancel a working entry.
+      The stop report also called a cancel delivered before the stop "NOT DELIVERED".
+    - **Now:** the entry budget (policy A1) is separate from the reserved `max_cleanup_orders` and
+      `max_cancel_requests`. Every entry must leave enough reserve to cancel and exit everything that could be open
+      (partial fills, unknown outcomes, pending cancels, protection overhead).
+    - **Not reserved:** retries beyond one exit per symbol. They are refused and escalated when capacity runs out, and
+      exposure is reported unresolved. The retry allowance is the owner's budget choice; no default is chosen.
+  - Tests: `tests/test_session_limits.py` (21, including regression tests for D1 and D2).
+  - One fill-in decision sheet: `docs/PAPER_TEST_DECISION_SHEET.md` (rewritten, all blank).
+- **Release checklist:** `docs/RELEASE_CHECKLIST.md` and `trading/dashboard/release_checklist.py`, shown in the
+  Command Centre via `/api/release`, with an allowlisted evidence viewer at `/api/release/evidence`.
+  - Four categories judged separately, plus the live boundary.
+  - Verdict: NOT A RELEASE CANDIDATE. NO APPROVED ACTIVE STRATEGY.
+  - Tests: `tests/test_release_checklist.py` (6). Checked in the read-only preview (port 8767): all 39 evidence links
+    open, and `.env` is refused.
+- **Docs:**
+  - `docs/PAPER_MECHANICS_SESSION_PLAN.md`: owner values blank, protection and escalation sections, controls table,
+    behaviours the test would establish;
+  - `research/candidates/HYPOTHESES_2026-11-12.md`: two options, neither recommended for evaluation yet; decision R3.
+- **Full offline suite: 621 passed** (after the budget fix).
+- **Fingerprint:** `6cc6999855edd4f1` before and after; no fingerprinted file changed.
+- **Production server and worker:** untouched (started 09:30 ET).
+- **Note:** `dashboard/web/dist` was rebuilt. The running 8765 server shows a "restart needed" note for the checklist
+  until its next planned restart.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

@@ -19,6 +19,12 @@ from trading.paper_adapter import drills
 from trading.paper_adapter.alpaca_orders import AlpacaPaperOrderAdapter
 from trading.paper_adapter.simulated import SIMULATED_ACCOUNT_ID, SimulatedPaperTransport, simulated_only_guard
 
+from trading.execution_lab.session_limits import SessionLimits
+
+# SYNTHETIC values so the preflight's limits check can pass in a test; not a proposal and not approved
+SYNTHETIC_LIMITS = SessionLimits(max_position_shares=10, max_open_orders=2, max_gross_notional=5_000.0,
+                                 test_loss_limit=50.0, max_cleanup_orders=10, max_cancel_requests=10,
+                                 label="LAB TEST VALUE (synthetic, not approved)")
 T0 = datetime(2030, 6, 3, 14, 5, tzinfo=timezone.utc)
 SIM_REF = intended_account.account_ref(SIMULATED_ACCOUNT_ID)
 
@@ -160,7 +166,7 @@ def test_project_has_no_intended_account_file_written_for_the_owner():
 
 def _pf(tr, **kw):
     args = dict(intended=(SIM_REF, "test"), kill_reader=Switch(), acceptance=lambda: (True, "test"),
-                policy=LAB_TEST_POLICY, guard=simulated_only_guard(tr))
+                policy=LAB_TEST_POLICY, guard=simulated_only_guard(tr), limits=SYNTHETIC_LIMITS)
     args.update(kw)
     return C.session_preflight(tr, **args)
 
@@ -168,7 +174,7 @@ def _pf(tr, **kw):
 def test_preflight_passes_only_when_every_check_passes():
     tr = SimulatedPaperTransport(FakeBroker())
     pf = _pf(tr)
-    assert pf["ok"] is True and all(i["ok"] for i in pf["items"]) and len(pf["items"]) == 9
+    assert pf["ok"] is True and all(i["ok"] for i in pf["items"]) and len(pf["items"]) == 10
 
 
 def test_preflight_defaults_refuse_today():
@@ -178,7 +184,8 @@ def test_preflight_defaults_refuse_today():
     failed = {i["check"] for i in pf["items"] if not i["ok"]}
     assert pf["ok"] is False
     assert {"intended account confirmed by the owner", "Milestone 1 dry run accepted (five consecutive PASS sessions)",
-            "execution policy approved for entries", "write permission for this process"} <= failed
+            "execution policy approved for entries", "write permission for this process",
+            "session limits set by the owner (position, open orders, exposure, test loss, reserved cleanup capacity)"} <= failed
 
 
 @pytest.mark.parametrize("mutate, check", [

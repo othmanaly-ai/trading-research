@@ -141,6 +141,14 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
 - `trading/monitor/evidence_trace.py`: one session from stored monitoring evidence through the existing checks to the stored
   report. Manual CLI only; reads a snapshot of the monitoring store, writes only `data/jobs/desk.sqlite`.
 
+## Release checklist (read-only)
+
+- `docs/RELEASE_CHECKLIST.md`, `trading/dashboard/release_checklist.py` (`/api/release`, Command Centre). Four categories
+  judged separately (operational, broker execution, strategy, authorization) plus the live boundary. Record-based statuses
+  come from records; every item names existing evidence or an owner decision. Never declare readiness from test counts.
+- Session limits (`trading/execution_lab/session_limits.py`) are UNSET until the owner fills
+  `docs/PAPER_MECHANICS_SESSION_PLAN.md` section 2; unset blocks entries. Never choose those values.
+
 ## Research candidates (not experiments)
 
 - `research/candidates/<id>/STATUS.json`, shown read-only in the city's research jobs view; no pipeline runs on them.

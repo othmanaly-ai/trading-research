@@ -2,6 +2,9 @@
 
 **What this is:** a planning list. It authorizes nothing, starts nothing and changes no rule.
 
+**Superseded for release tracking (2026-11-12):** the evidence-backed `docs/RELEASE_CHECKLIST.md` (and the city's
+Command Centre view). This list is kept as written.
+
 **Current state:**
 - H4 is unapproved.
 - The pre-holiday candidate is rejected (R1).

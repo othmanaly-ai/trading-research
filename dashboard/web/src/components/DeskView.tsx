@@ -131,6 +131,7 @@ export default function DeskView({ reducedMotion }: { reducedMotion: boolean }) 
         <p className="small"><strong>Current activity:</strong> {cc.current_activity.map((a) => a.title).join(" · ") || "none recorded"}</p>
         <p className="small"><strong>Blocked ({cc.blocked.length}):</strong> {cc.blocked.map((b) => b.title).join(" · ") || "none"}</p>
         <p className="small"><strong>Never done by the desk:</strong> {cc.prohibited.join(" · ")}.</p>
+        <ReleaseChecklist tick={tick} />
       </div>
 
       <div className="district">
@@ -208,6 +209,46 @@ export default function DeskView({ reducedMotion }: { reducedMotion: boolean }) 
       <ul className="notes">{data.model_assist.map((m) => <li key={m.id} className="small"><strong>{m.title}</strong>: input {m.input}; output {m.output};
         evaluation {m.evaluation}; cost boundary {m.cost_boundary}.</li>)}</ul>
     </section>
+  );
+}
+
+// Release checklist (trading/dashboard/release_checklist.py via /api/release). Read-only. Each status links to the
+// evidence files it rests on (served as plain text from an allowlist) or names the owner decision it waits for.
+interface RelItem { category: string; id: string; requirement: string; status: string; label: string; evidence: string[];
+  scope: string; decision: string | null; note: string }
+interface Release { label: string; release: string; independence: string; strategy: string; statuses: Record<string, string>;
+  categories: { id: string; name: string; question: string; counts: Record<string, number>; verdict: string; items: RelItem[] }[];
+  doc: string }
+const REL_COLOR: Record<string, string> = { VERIFIED: "#14b8a6", IMPLEMENTED_UNVERIFIED: "#eab308", MISSING: "#ef4444", OWNER_DECISION: "#a855f7" };
+const evidenceHref = (p: string) => `/api/release/evidence?path=${encodeURIComponent(p)}`;
+
+function ReleaseChecklist({ tick }: { tick: number }) {
+  const { data, error } = useLiveJson<Release>("/api/release", tick);
+  if (error) return <p className="small warn">Release checklist unavailable ({error.includes("404")
+    ? "this server started before the endpoint existed; it appears after the next planned restart. Read docs/RELEASE_CHECKLIST.md meanwhile"
+    : error}).</p>;
+  if (!data) return <p className="small muted">Loading release checklist…</p>;
+  return (
+    <details className="release-checklist" aria-label="Release checklist">
+      <summary><strong>Release checklist</strong> · {data.release} · strategy: <strong>{data.strategy}</strong></summary>
+      <p className="small">{data.label}. {data.independence} Statuses: {Object.entries(data.statuses).map(([k, v]) =>
+        <span key={k} style={{ color: REL_COLOR[k] }}> {v}</span>)}. Full text: <a href={evidenceHref(data.doc)} target="_blank" rel="noreferrer">{data.doc}</a>.</p>
+      {data.categories.map((c) => (
+        <div key={c.id}>
+          <h4 className="floor-h">{c.name} · <strong>{c.verdict}</strong> <span className="small muted">{c.question}</span></h4>
+          <div className="scroll"><table className="q-table" aria-label={c.name}>
+            <thead><tr><th>Id</th><th>Requirement</th><th>Status</th><th>Scope / evidence summary</th><th>Evidence or decision</th></tr></thead>
+            <tbody>{c.items.map((i) => (
+              <tr key={i.id}>
+                <td className="small">{i.id}</td><td className="small">{i.requirement}{i.note && <div className="muted">{i.note}</div>}</td>
+                <td><strong style={{ color: REL_COLOR[i.status] }}>{i.label}</strong></td>
+                <td className="small">{i.scope || "—"}</td>
+                <td className="small">{i.decision && <div>owner decision <strong>{i.decision}</strong> (<a href={evidenceHref(data.doc)} target="_blank" rel="noreferrer">decisions</a>)</div>}
+                  {i.evidence.map((p) => <div key={p}><a href={evidenceHref(p)} target="_blank" rel="noreferrer"><code>{p}</code></a></div>)}</td>
+              </tr>))}</tbody>
+          </table></div>
+        </div>))}
+    </details>
   );
 }
 

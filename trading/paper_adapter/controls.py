@@ -16,6 +16,7 @@ OFFLINE-TESTED ONLY. Nothing here enables order submission; every write still pa
 from __future__ import annotations
 
 from trading.execution_lab import intended_account
+from trading.execution_lab import session_limits as SL
 
 PAPER_HOST = "https://paper-api.alpaca.markets"
 
@@ -71,11 +72,13 @@ class EntryControls:
         return kill_switch_reasons(self.kill_reader) + account_reasons(self.transport, self.intended_ref)
 
 
-def session_preflight(transport, intended=None, kill_reader=None, acceptance=None, policy=None, guard=None) -> dict:
+def session_preflight(transport, intended=None, kill_reader=None, acceptance=None, policy=None, guard=None,
+                      limits=None) -> dict:
     """Every precondition for one supervised paper session, each with evidence. ok only when ALL pass.
 
     intended: (ref, evidence) from intended_account.load(); acceptance: () -> (accepted, evidence);
-    policy: an ExecutionPolicy (default: the APPROVED one, all unset); guard: the write guard (default: the real one).
+    policy: an ExecutionPolicy (default: the APPROVED one, all unset); guard: the write guard (default: the real one);
+    limits: SessionLimits (default: UNSET_LIMITS, all unset, which fails this check).
     """
     from trading.execution_lab.policy import APPROVED, describe_missing
     ref, ref_ev = intended if intended is not None else intended_account.load()
@@ -120,6 +123,9 @@ def session_preflight(transport, intended=None, kill_reader=None, acceptance=Non
         acc_ev)
     pol = policy or APPROVED
     add("execution policy approved for entries", describe_missing(pol.missing("entry")), pol.label)
+    lim = limits or SL.UNSET_LIMITS
+    add("session limits set by the owner (position, open orders, exposure, test loss, reserved cleanup capacity)",
+        SL.describe_missing(lim.missing()) + [f"SESSION LIMIT INVALID: {x}" for x in lim.invalid()], lim.label)
     try:
         (guard or __import__("trading.safety", fromlist=["x"]).require_order_submission_allowed)()
         add("write permission for this process", [])
