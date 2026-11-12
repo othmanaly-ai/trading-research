@@ -48,7 +48,7 @@ allows; its safety controls C1-C12 still apply.
 | Entry orders in the session (entry budget) | `____` | 2 | policy `max_orders_per_session` (A1) |
 | Risk-reducing orders: exits and protective stops (reserved; entries cannot use them) | `____` | 2 | `session_limits.max_cleanup_orders` |
 | Cancellation requests, planned and emergency (reserved) | `____` | 3 | `session_limits.max_cancel_requests` |
-| Longest time held without a protective stop | `____` s | 300 | policy `max_unprotected_seconds` (A3) |
+| Unprotected-time escalation threshold (NOT a guaranteed maximum: exposure continues until a stop or exit is confirmed) | `____` s | 300 | policy `max_unprotected_seconds` (A3) |
 | Limit-price bound for marketable orders | `____` % through the quote | 0.10% | session runner |
 | Resting-order price (step 1) | at least `____` % below the last trade | 5% | session runner |
 | Window | `____`-`____` ET | 10:30-11:30, nothing new after 11:15 | session runner |
@@ -93,8 +93,12 @@ None is deliberately triggered at the broker.
 
 ## 5. Required protection and emergency behaviour
 
-- **Protection:** no broker-side protective stop in this session (section 8). Exposure is bounded instead by the
-  unprotected-time limit (A3), the test-loss limit and the position and exposure caps (S1).
+- **Protection:** as written in section 8, no broker-side protective stop (a stop-protected variant is proposed in
+  the decision sheet, not approved).
+  - The position and exposure caps (S1) bound the size.
+  - The unprotected-time threshold (A3) and the test-loss trigger do **not** bound the duration or the loss. They block
+    entries and alert you.
+  - Exposure continues until a protective stop or an exit is **confirmed** by Alpaca.
 - **When the unprotected time is exceeded:** action `____` (decision A3: `block_and_alert` or `close_exposure`).
   - `close_exposure` is **not implemented**: choosing it leaves the action unresolved and blocks.
 - **Emergency stop** (kill switch on, a limit breach or the owner's word):
@@ -108,6 +112,32 @@ None is deliberately triggered at the broker.
   exposure is reported as unresolved, never as resolved.
 - **Blocker that needs your policy, not a default:** if exits keep failing to fill, how many retries to allow is the
   size of the cleanup budgets you choose. No automatic liquidation exists (A3/A6 `close_exposure` is not implemented).
+
+### When cleanup capacity is exhausted (simulated offline 2026-11-12)
+
+Simulated offline (fake broker), with the **recommended, unapproved** budgets of 3 cleanup orders and 3 cancels:
+- the script ran with one contingency exit;
+- when that contingency exit also did not fill, its cancel request was **refused**;
+- the second exit order was left **working at Alpaca**, with **1 share still held**.
+
+What the software does then (offline-verified, `tests/test_session_limits.py`):
+- **One alert lists everything still open together:** the remaining position and every working or uncertain order (a
+  pending cancellation stays "CANCELLATION PENDING", never assumed cancelled).
+- **Nothing is called finished, flat or safe.** The emergency-stop report stays INCOMPLETE.
+- **It sends nothing beyond the authorized budgets.**
+- **The owner instruction:** in Alpaca's paper dashboard, first inspect and cancel or confirm every listed order, and
+  only then decide on a manual exit. Never place a replacement exit while an earlier sell may still be working; both
+  could fill.
+- **Observation continues:** read-only polling, reconciliation and alerts keep running. A late fill of the pending
+  order is still recorded.
+
+### The permission window ending does not cancel anything at the broker
+
+`window_et` and `expires_utc` end the permission to SEND. They do not cancel, close or resolve anything at Alpaca:
+- a `day` order stays working until it fills, is cancelled or the market closes;
+- a held share stays held.
+
+Anything open at expiry is reported as unresolved and handled as in the exhaustion case above.
 
 ## 6. Unknown-order and cancellation escalation
 
@@ -134,7 +164,7 @@ None is deliberately triggered at the broker.
 4. Any reconciliation discrepancy: position, cash, a foreign order, or an order missing at the broker.
 5. Any session-limit breach: position, open orders, exposure, test loss, cleanup-order or cancel budget. Software
    records the emergency stop.
-6. The unprotected-time limit is exceeded.
+6. The unprotected-time escalation threshold is exceeded. This stops new entries; it does not end the exposure.
 7. The end of the window, or you say stop.
 8. Any error in the ledger or the process.
 

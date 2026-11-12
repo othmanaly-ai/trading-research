@@ -32,13 +32,20 @@ from datetime import datetime, timedelta, timezone
 
 from trading.costs import BASE, CostModel
 from trading.execution_lab import ledger as L
+from trading.execution_lab import quantity as Q
 from trading.execution_lab import session_limits as SL
-from trading.execution_lab.fake_broker import BrokerUnavailable, ConnectionLost, FakeBroker
+from trading.execution_lab.fake_broker import BrokerUnavailable, ConnectionLost, FakeBroker, MalformedBrokerData
 from trading.execution_lab.intents import LAB_SYNTHETIC, IntentSource, source_refusal
 from trading.execution_lab.policy import APPROVED, ExecutionPolicy, describe_missing
 from trading.risk import OWNER_BASELINE_2026_11_03, RiskLimits, RiskState, size_position
 
 CRASH_EXIT_CODE = 86
+FRACTIONAL_OWNER_ACTION = (
+    "OWNER ACTION REQUIRED: automated cleanup does not support fractional shares (whole-share orders only). The exact "
+    "quantity is recorded and new entries are blocked. Cancel any working order for this symbol, close or verify the "
+    "fractional position yourself in Alpaca's paper dashboard, then run reconciliation. It stays UNRESOLVED (entries "
+    "blocked) while any fractional quantity remains in the records; matching broker and ledger figures alone do not "
+    "resolve it.")
 # Ledger evidence that a submission may have reached the broker (any of these means "not provably unsent").
 SUBMISSION_EVIDENCE = ("submit_requested", "submit_outcome_unknown", "broker_ack", "broker_reject", "fill",
                        "broker_cancelled", "cancel_requested", "cancel_rejected", "reconciliation")
@@ -177,6 +184,15 @@ class Lab:
         refusal = source_refusal(source)
         if refusal:
             reasons.append(refusal)
+        if isinstance(qty, bool) or not isinstance(qty, int) or qty <= 0:
+            # refused before any arithmetic: no limit is evaluated on a quantity we would never send
+            return {"allowed": False, "reasons": reasons + [f"ENTRY QUANTITY {qty!r} is not a positive whole number of "
+                                                            "shares (whole-share orders only)"],
+                    "allowed_shares": None, "binding_cap": None, "equity": st["equity"],
+                    "gross_exposure_in_use": st["gross_exposure"], "policy": self.policy.label}
+        if st["flags"].get("fractional_unsupported"):
+            reasons.append("UNSUPPORTED FRACTIONAL QUANTITY recorded exactly but not supported ("
+                           + "; ".join(st["fractional_unsupported"]) + "): entries blocked; owner review")
         reasons += self._control_reasons()
         reasons += self._session_limit_reasons(st, symbol, qty, ref_price)
         reasons += describe_missing(self.policy.missing("entry"))
@@ -251,6 +267,12 @@ class Lab:
         o = self.state()["orders"][cid]
         if o.state != L.VALIDATED:          # never resubmit: an id that has been submitted is only reconciled
             return {"order_id": cid, "submitted": False, "reasons": [f"not resubmitted: order is {o.state}"]}
+        try:                                # every order we send is whole shares (broker-reported fills may not be)
+            qty = Q.whole_shares(qty)
+        except Q.InvalidQuantity as exc:
+            why = [f"WHOLE SHARES ONLY: {exc}; nothing sent"]
+            self._evt("blocked", {"reasons": why, "stage": "send-time controls (nothing sent)"}, cid, f"blocked-send:{cid}")
+            return {"order_id": cid, "submitted": False, "reasons": why}
         if o.purpose == "entry":                          # the state may have changed since validation
             late = self._control_reasons() + self._session_limit_reasons(self.state(), symbol, qty, o.ref_price)
         elif self.session_limits is not None:             # exits and protective stops: the authorized order budget
@@ -311,6 +333,11 @@ class Lab:
         need = o.filled_qty - covered
         if need <= 0:
             return {"submitted": False, "reasons": ["already covered"]}
+        if not Q.is_whole(need):            # recorded exactly, but no fractional stop is sent: escalate
+            why = [f"UNSUPPORTED FRACTIONAL QUANTITY: {Q.text(need)} filled shares cannot be protected by a whole-share "
+                   "stop; position UNRESOLVED; owner review"]
+            self._evt("protection_alert", {"symbol": o.symbol, "entry": entry_cid, "reasons": why})
+            return {"submitted": False, "reasons": why}
         n = len([x for x in st["orders"] if x.startswith(entry_cid + ":stop")]) + 1
         sc = f"{entry_cid}:stop{n}"
         stop_px = round(o.ref_price - float(next(e["payload"]["stop_distance"] for e in self.ledger.events()
@@ -331,13 +358,16 @@ class Lab:
         n = len([e for e in self.ledger.events() if e["kind"] == "intent_created" and e["payload"].get("purpose") == "exit"]) + 1
         cid = f"{self.cfg.strategy_version}:{self.cfg.session}:exit{n:03d}"
         held = (st["positions"].get(symbol) or {}).get("qty", 0)
-        reserved = sum(o.remaining_qty for o in st["orders"].values()
-                       if o.symbol == symbol and o.side == "sell" and o.state in L.LIVE)
+        reserved = sum((o.remaining_qty for o in st["orders"].values()
+                        if o.symbol == symbol and o.side == "sell" and o.state in L.LIVE), Q.ZERO)
         reasons = [f"POLICY UNSET: {f} (needed to place an exit order)" for f in ("order_type", "time_in_force")
                    if getattr(self.policy, f) is None]
-        if qty <= 0 or qty > held - reserved:
-            reasons.append(f"exit of {qty} exceeds the unreserved ledger position ({held} held, {reserved} reserved by "
-                           "live sells); cancel those first")
+        if isinstance(qty, bool) or not isinstance(qty, int):
+            reasons.append(f"exit quantity {qty!r} is not a whole number of shares (whole-share orders only; a "
+                           "fractional remainder stays UNRESOLVED for the owner)")
+        elif qty <= 0 or qty > held - reserved:
+            reasons.append(f"exit of {qty} exceeds the unreserved ledger position ({Q.text(Q.qty(held))} held, "
+                           f"{Q.text(Q.qty(reserved))} reserved by live sells); cancel those first")
         spec = None if reasons else {"type": self.policy.order_type, "time_in_force": self.policy.time_in_force,
                                      "limit_price": round(ref_price, 2), "order_class": "simple"}
         self._evt("intent_created", {"symbol": symbol, "side": "sell", "qty": qty, "ref_price": ref_price,
@@ -361,6 +391,9 @@ class Lab:
     def poll(self) -> dict:
         try:
             updates = self.broker.poll()
+        except MalformedBrokerData as exc:
+            self._evt("broker_data_invalid", {"error": str(exc), "during": "poll"})
+            return {"ok": False, "stored": 0, "duplicates": 0, "error": str(exc)}
         except BrokerUnavailable as exc:
             self._evt("broker_unreachable", {"error": str(exc), "during": "poll"})
             return {"ok": False, "stored": 0, "duplicates": 0}
@@ -462,6 +495,10 @@ class Lab:
             broker_pos = self.broker.positions()
             broker_open = self.broker.open_orders() if hasattr(self.broker, "open_orders") else []
             broker_cash = (self.broker.account() or {}).get("cash") if hasattr(self.broker, "account") else None
+        except MalformedBrokerData as exc:
+            self._evt("broker_data_invalid", {"error": str(exc), "during": "reconciliation"}, event_id=f"recon-invalid:{n}")
+            self._evt("reconciliation_failed", {"error": str(exc)}, event_id=f"reconfail:{n}")
+            return {"ok": False, "error": str(exc)}
         except BrokerUnavailable as exc:
             self._evt("reconciliation_failed", {"error": str(exc)}, event_id=f"reconfail:{n}")
             return {"ok": False, "error": str(exc)}
@@ -520,6 +557,13 @@ class Lab:
         for d in st["discrepancies"]:
             out.append({"order_id": d.get("order_id"), "what": f"reconciliation discrepancy: {d['kind']}", "age_s": None,
                         "action": "owner review; never auto-corrected"})
+        for f in st["fractional_unsupported"]:
+            out.append({"order_id": None, "what": f"UNSUPPORTED FRACTIONAL QUANTITY: {f}", "age_s": None,
+                        "action": FRACTIONAL_OWNER_ACTION})
+        ex = cleanup_exhaustion(st, evs)
+        if ex:
+            out.append({"order_id": None, "what": ex["what"], "age_s": None, "action": ex["action"],
+                        "positions": ex["positions"], "open_orders": ex["open_orders"]})
         return out
 
     # ---------------------------------------------------------------- emergency stop
@@ -539,6 +583,33 @@ class Lab:
 
     def stop_report(self) -> dict:
         return stop_report(self.state(), self.ledger.events(), self.policy)
+
+
+CLEANUP_EXHAUSTED_ACTION = (
+    "OWNER ACTION REQUIRED: the authorized cleanup budget is used up, so software sends nothing more. NOT finished, "
+    "NOT flat, NOT safe. In Alpaca's paper dashboard, first inspect every order listed here: a working or uncertain "
+    "order may still fill, and a cancellation request is not a cancellation. Cancel or confirm them yourself, THEN "
+    "decide on any manual exit; never place a replacement exit while an earlier sell may still be working. Read-only "
+    "polling, reconciliation and alerts continue; reconcile after your actions.")
+
+
+def cleanup_exhaustion(st: dict, events: list[dict]) -> dict | None:
+    """When a risk-reducing action was refused for budget and anything is still open: the remaining position and every
+    working or uncertain order together (derived from the records), with the owner instruction. Otherwise None."""
+    refused = [e for e in events if (e["kind"] == "cancel_refused" or (e["kind"] == "blocked" and any(
+        "AUTHORIZED BUDGET EXHAUSTED" in r for r in e["payload"].get("reasons", []))))]
+    open_orders = [{"order_id": o.order_id, "side": o.side, "purpose": o.purpose, "state": o.state,
+                    "label": L.LABEL.get(o.state, o.state), "qty": o.qty, "filled_qty": o.filled_qty,
+                    "remaining_qty": o.remaining_qty}
+                   for o in st["orders"].values() if o.state in L.LIVE or o.state == L.HELD]
+    positions = {s: v["qty"] for s, v in st["positions"].items()}
+    if not refused or not (open_orders or positions):
+        return None
+    return {"what": f"CLEANUP CAPACITY EXHAUSTED: {len(refused)} risk-reducing action(s) refused; still open: "
+                    + ", ".join([f"{s} {Q.text(q)} held" for s, q in positions.items()]
+                                + [f"{o['order_id']} {o['side']} {o['label']}" for o in open_orders]),
+            "action": CLEANUP_EXHAUSTED_ACTION, "positions": positions, "open_orders": open_orders,
+            "refused": [{"seq": e["seq"], "order_id": e["order_id"], "kind": e["kind"]} for e in refused]}
 
 
 def stop_report(st: dict, events: list[dict], policy: ExecutionPolicy | None = None) -> dict:
@@ -583,6 +654,12 @@ def stop_report(st: dict, events: list[dict], policy: ExecutionPolicy | None = N
                "close_exposure": "NOT IMPLEMENTED: no automatic liquidation exists"}[action])
     if st["positions"]:
         unresolved.append(f"open position(s) remain; reduce/close {reduce}")
+    if st.get("fractional_unsupported"):
+        unresolved.append("UNSUPPORTED FRACTIONAL QUANTITY (" + "; ".join(st["fractional_unsupported"]) + "): "
+                          + FRACTIONAL_OWNER_ACTION)
+    ex = cleanup_exhaustion(st, events)
+    if ex:
+        unresolved.append(ex["what"] + ". " + CLEANUP_EXHAUSTED_ACTION)
     unprot = sum(p["unprotected_qty"] for p in st.get("protection", []))
     steps = [
         {"step": "Block new entries", "status": "DONE (local only)"},

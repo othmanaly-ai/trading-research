@@ -194,6 +194,37 @@ def test_cancel_budget_refuses_and_records_without_calling_the_broker():
     assert any(e["kind"] == "cancel_refused" and e["order_id"] == c["order_id"] for e in lab.ledger.events())
 
 
+def test_exhausted_cleanup_shows_position_and_open_orders_together_and_keeps_observing():
+    lab, b = mk(lim(max_cleanup_orders=2, max_cancel_requests=2))
+    filled_entry(lab, b)                                                         # 1 SYN held
+    e1 = lab.exit_position("SYN", 1, 101.0, "exit 1")                            # cleanup 1 of 2
+    lab.cancel(e1["order_id"], "no fill")                                        # cancel 1 of 2
+    b.confirm_cancel(e1["order_id"], "c1")
+    lab.poll()
+    e2 = lab.exit_position("SYN", 1, 101.0, "exit 2")                            # cleanup 2 of 2
+    assert lab.cancel(e2["order_id"], "no fill")["requested"] is True            # cancel 2 of 2: NOT yet confirmed
+    calls_submit, calls_cancel = dict(b.submit_calls), dict(b.cancel_calls)
+    r = lab.cancel(e2["order_id"], "try again")                                  # budget used up
+    assert r["requested"] is False and "AUTHORIZED BUDGET EXHAUSTED" in r["status"]
+    assert b.submit_calls == calls_submit and b.cancel_calls == calls_cancel     # nothing beyond the authorization
+    item = next(x for x in lab.attention() if x["what"].startswith("CLEANUP CAPACITY EXHAUSTED"))
+    assert item["positions"] == {"SYN": 1}
+    states = {o["order_id"]: o["state"] for o in item["open_orders"]}
+    assert states[e2["order_id"]] == L.CANCEL_PENDING                            # never assumed cancelled
+    assert "NOT finished, NOT flat, NOT safe" in item["action"]
+    assert "first inspect every order" in item["action"]
+    assert "never place a replacement exit while an earlier sell may still be working" in item["action"]
+    rep = lab.emergency_stop("owner")
+    assert rep["overall"] == "INCOMPLETE" and any("CLEANUP CAPACITY EXHAUSTED" in u for u in rep["unresolved"])
+    # read-only observation continues: the pending exit fills after all (a race), and it is ingested
+    b.fill(e2["order_id"], "X2", 1, 101.0)
+    assert lab.poll()["ok"] is True
+    st = lab.state()
+    assert st["orders"][e2["order_id"]].state == L.FILLED and not st["positions"]
+    assert lab.reconcile()["ok"] is True                                          # reconciliation still runs (GET only)
+    assert not [x for x in lab.attention() if x["what"].startswith("CLEANUP CAPACITY EXHAUSTED")]
+
+
 # ---------------------------------------------------------------- regression: entries never use cleanup capacity
 
 def test_regression_D1_an_entry_cannot_use_the_order_capacity_its_exit_needs():

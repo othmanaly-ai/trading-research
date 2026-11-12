@@ -14,6 +14,7 @@ import tempfile
 from datetime import datetime, timezone
 
 from trading.execution_lab import ledger as L
+from trading.execution_lab.quantity import jsonable
 from trading.execution_lab.fake_broker import FakeBroker
 from trading.execution_lab.lab import Clock, Lab, LabConfig, stop_report
 from dataclasses import replace
@@ -544,6 +545,10 @@ CONTROLS = [
 
 
 def api(sid: str | None = None) -> dict:
+    return jsonable(_api(sid))           # exact Decimal quantities -> JSON numbers for the city view
+
+
+def _api(sid: str | None = None) -> dict:
     """Payload for /api/execution-lab: every scenario's summary plus one scenario in full. Computed in memory."""
     from trading.execution_lab.lab import LabConfig
     results = run_all()

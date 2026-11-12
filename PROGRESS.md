@@ -1144,6 +1144,33 @@ pipeline -> watch progress -> cancel if needed -> open the report.
 - **Note:** `dashboard/web/dist` was rebuilt. The running 8765 server shows a "restart needed" note for the checklist
   until its next planned restart.
 
+## 2026-11-12 (evening): exact broker quantities (owner-authorized offline correction; nothing sent)
+
+- **Defect confirmed:** the paper order adapter converted every broker-reported quantity with `int()`. A 0.4-share fill
+  would have been recorded as 0, and a 0.4-share position as flat.
+- **Correction** (`trading/execution_lab/quantity.py`, adapter, ledger, execution core):
+  - Every broker quantity is parsed exactly as a decimal. A missing or malformed value raises an explicit failure,
+    recorded as `broker_data_invalid`, which blocks entries. A fill is marked seen only after its batch has parsed, so
+    no execution is dropped.
+  - The ledger keeps exact quantities and cash. An invalid stored quantity is a blocking discrepancy, never zero.
+  - Orders we send are whole shares only, checked at the single send point; that rule is separate from what is
+    recorded.
+  - A fractional fill or position is recorded exactly but UNSUPPORTED: entries are blocked, protection and exits for the
+    fractional part are refused, and it appears on the attention list.
+  - The city receives JSON numbers.
+  - One malformed broker record never blocks the others: it is recorded once as `broker_data_invalid`, is not marked
+    seen, and later updates and corrected copies are still ingested.
+  - The city API carries exact text (`<field>_exact`) next to each display number; the ledger stays authoritative.
+  - Fractional exposure is never reported flat, protected or emergency-stop-complete, and it carries an actionable
+    owner instruction.
+- **Cleanup-budget exhaustion:** one alert lists the remaining position and every working or uncertain order together,
+  with the owner instruction to inspect existing orders before any manual exit. Never "finished", "flat" or "safe".
+  Read-only polling and reconciliation continue.
+- **Unknown:** whether Alpaca paper fills can be fractional for a whole-share order (undocumented).
+- **Tests:** `tests/test_exact_quantities.py` (24) and one exhaustion test in `tests/test_session_limits.py`.
+- **Fingerprint:** `6cc6999855edd4f1` before and after.
+- **Production:** not touched.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

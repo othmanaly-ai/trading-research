@@ -21,7 +21,9 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-T0 = datetime(2030, 6, 3, 14, 5, tzinfo=timezone.utc)      # SYNTHETIC session time
+from trading.execution_lab.quantity import jsonable      # exact Decimal quantities -> JSON numbers in drill output
+
+T0 =datetime(2030, 6, 3, 14, 5, tzinfo=timezone.utc)      # SYNTHETIC session time
 SYM, PX, STOP = "SYN", 100.00, 0.50
 
 DRILLS = {
@@ -199,7 +201,7 @@ def run_all(out: Path | None = None) -> dict:
     res["passed"] = all(c["passed"] for d in res["drills"] for c in d["checks"])
     if out:
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
+        out.write_text(json.dumps(jsonable(res), indent=1, default=str), encoding="utf-8")
     return res
 
 
@@ -210,7 +212,7 @@ def main(argv=None) -> int:
     r = sub.add_parser("run-all"); r.add_argument("--out", default=None)
     a = ap.parse_args(argv)
     if a.cmd == "step":
-        print(json.dumps(run_step(Path(a.dir), a.step), default=str))
+        print(json.dumps(jsonable(run_step(Path(a.dir), a.step)), default=str))
         return 0
     res = run_all(Path(a.out) if a.out else None)
     for d in res["drills"]:

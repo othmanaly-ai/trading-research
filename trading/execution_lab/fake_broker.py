@@ -29,6 +29,11 @@ class ConnectionLost(Exception):
     """The submission's outcome is unknown: no response arrived."""
 
 
+class MalformedBrokerData(BrokerUnavailable):
+    """The broker answered, but a field (for example a quantity) is missing or malformed. Nothing from that answer is
+    applied; the execution core records it as broker_data_invalid, which blocks entries until owner review."""
+
+
 OPEN = ("accepted", "partially_filled", "held")
 
 

@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from trading.execution_lab import crashdrill
+from trading.execution_lab.quantity import jsonable
 
 PORT = "paper_adapter+simulated_alpaca"
 
@@ -44,7 +45,7 @@ def run_all(out: Path | None = None) -> dict:
     res["passed"] = all(c["passed"] for d in res["drills"] for c in d["checks"])
     if out:
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
+        out.write_text(json.dumps(jsonable(res), indent=1, default=str), encoding="utf-8")
     return res
 
 
@@ -55,7 +56,7 @@ def main(argv=None) -> int:
     r = sub.add_parser("run-all"); r.add_argument("--out", default=None)
     a = ap.parse_args(argv)
     if a.cmd == "step":
-        print(json.dumps(crashdrill.run_step(Path(a.dir), a.step, port_factory), default=str))
+        print(json.dumps(jsonable(crashdrill.run_step(Path(a.dir), a.step, port_factory)), default=str))
         return 0
     res = run_all(Path(a.out) if a.out else None)
     for d in res["drills"]:

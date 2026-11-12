@@ -56,7 +56,7 @@ Everything below is a **new decision**.
 | `order_type` (policy, A2) | `____` (only `limit` is supported) | A limit order sets the worst price you accept. | Every entry blocked |
 | `time_in_force` (policy, A2) | `____` (`day`, `ioc` or `fok`) | How long an order may wait: `day` = until the close; `ioc` = fill what you can now, cancel the rest; `fok` = all at once or nothing. `day` leaves partly filled remainders working the longest. | Every entry blocked |
 | `protection_method` (policy, A2) | `____` (`bracket` or `stop_after_fill`) | How filled shares get a stop order at Alpaca. `bracket`: the stop is attached but stays inactive until the buy is **completely** filled. `stop_after_fill`: a separate stop is sent after the buy is final. | Every entry and every protective stop blocked |
-| `max_unprotected_seconds` (policy, A3) | `____` s | The longest time filled shares may sit without an active stop. | Every entry blocked |
+| `max_unprotected_seconds` (policy, A3) | `____` s | An **escalation threshold**, not a guaranteed maximum. When filled shares have been without an active stop for longer than this, new entries are blocked and you are alerted. The exposure itself continues until a protective stop or an exit is **confirmed** by Alpaca. | Every entry blocked |
 | `unprotected_exceeded_action` (policy, A3) | `____` (`block_and_alert`; `close_exposure` is **not implemented**) | What happens when that time is exceeded. | Every entry blocked |
 | Limit-price bound (authorization file / session runner) | `____` % | How far through the quote a buy or sell may be priced. | No runner can send it (the runner is not built) |
 | Resting-order offset (session runner) | `____` % below the last trade | The price of the deliberately unfillable first order. | Same |
@@ -112,6 +112,26 @@ These are **separate** budgets, so an entry can never use capacity needed to cle
 | `authorized_by`, `authorized_utc`, `plan_sha256` | `____` | Your written authorization, tied to the exact plan text. Only you write this file. | No test |
 
 ---
+
+## Open inconsistencies to resolve before approval (flagged 2026-11-12; nothing implemented for them)
+
+1. **`max_open_orders = 1` is untested.** Claude suggested 1 but simulated the stop-protected sequence only with 2. The
+   stop and the exit should never be live together (the exit needs the share freed by a confirmed stop cancel), but
+   that is reasoning, not a test result.
+2. **"Every order is limit" conflicts with a protective stop.** The plan's section 2 allows limit orders only. A stop
+   (`stop_after_fill`) is a `stop` order. Either allow one stop order type explicitly for protection, or run the test
+   without protection, labelled as unprotected.
+3. **Manual emergency cleanup needs an explicit exception to "no manual trading" (A8).** With `leave_for_owner` you
+   close positions yourself, which is manual trading. The rule must say: no manual trading **except** owner emergency
+   cleanup, which is recorded and then reconciled.
+4. **Permission expiry does not make orders or positions disappear.** When `expires_utc` passes, no new orders may be
+   sent, but anything still open at Alpaca stays open. It must be cancelled, closed or reconciled and reported as
+   unresolved until it is. Expiry is never evidence that exposure ended.
+
+**Also unresolved (broker behaviour):** whether a paper partial fill of a whole-share order can be **fractional** is
+UNKNOWN. Alpaca's paper-trading page says only that fillable orders "receive partial fills for a random size 10% of the
+time". Since 2026-11-12 the software records any reported quantity exactly. A fractional quantity blocks entries and is
+escalated; protection and exits are refused for the fractional part. Partial-fill handling stays in place either way.
 
 **What happens after you fill this in:** I record nothing until you say so in writing. Then:
 - (1) the values go into the policy and session limits, as an owner-approved change in their own commit;

@@ -21,13 +21,22 @@ UNVERIFIED (assumptions; must be established in an authorized paper test):
   adapter uses REST activities as its ONLY fill source, so ids are never mixed).
 - Whether a reused client_order_id is rejected.
 - The name and lifecycle of the inactive bracket-leg status (treated here as "held").
+- Whether a paper partial fill of a whole-share order can be FRACTIONAL. The paper-trading page says only that fillable
+  orders "receive partial fills for a random size 10% of the time" (checked 2026-11-12).
+
+QUANTITIES: every broker-reported quantity is parsed EXACTLY (`trading.execution_lab.quantity.qty`, a Decimal): never
+truncated, never rounded, never defaulted to zero. A missing or malformed quantity is an explicit failure that blocks
+entries: in `poll` each bad record becomes one `broker_data_invalid` update (it is not marked seen, and the other
+updates in the same answer are still ingested); in `lookup`, `positions` and `open_orders` it raises MalformedBrokerData.
+Orders we send are whole shares only.
 """
 
 from __future__ import annotations
 
 from typing import Protocol
 
-from trading.execution_lab.fake_broker import BrokerUnavailable, ConnectionLost
+from trading.execution_lab import quantity as Q
+from trading.execution_lab.fake_broker import BrokerUnavailable, ConnectionLost, MalformedBrokerData
 
 ORDER_STATUS = {      # Alpaca status -> execution-core status
     "new": "accepted", "accepted": "accepted", "pending_new": "accepted", "accepted_for_bidding": "accepted",
@@ -63,7 +72,7 @@ class FixtureTransport:
 
 def build_order_request(cid: str, symbol: str, side: str, qty: int, spec: dict) -> dict:
     """The documented POST /v2/orders body. Numbers are sent as strings, as in the documentation examples."""
-    body = {"symbol": symbol, "qty": str(qty), "side": side, "type": spec["type"],
+    body = {"symbol": symbol, "qty": str(Q.whole_shares(qty)), "side": side, "type": spec["type"],
             "time_in_force": spec["time_in_force"], "client_order_id": cid}
     if len(cid) > 128:
         raise ValueError("client_order_id longer than 128 characters (documented limit)")
@@ -79,7 +88,16 @@ def build_order_request(cid: str, symbol: str, side: str, qty: int, spec: dict) 
 
 
 def _num(x) -> float:
+    """Prices and cash (not quantities)."""
     return float(x) if x not in (None, "") else 0.0
+
+
+def _qty(x, what: str, *, allow_negative: bool = False):
+    """A broker-reported quantity, exactly. Missing or malformed -> MalformedBrokerData (never zero)."""
+    try:
+        return Q.qty(x, what, allow_negative=allow_negative)
+    except Q.InvalidQuantity as exc:
+        raise MalformedBrokerData(f"MALFORMED BROKER QUANTITY: {exc}; nothing applied; owner review") from exc
 
 
 class AlpacaPaperOrderAdapter:
@@ -93,6 +111,7 @@ class AlpacaPaperOrderAdapter:
         self.cancel_calls: dict[str, int] = {}
         self._ids: dict[str, str] = {}            # client order id -> broker order id
         self._seen_fills: set[str] = set()
+        self._invalid_reported: set[str] = set()   # malformed records already reported in this process
         self._last_status: dict[str, str] = {}
 
     def know(self, ids: dict[str, str]) -> None:
@@ -162,8 +181,8 @@ class AlpacaPaperOrderAdapter:
         status, js = self._get("/v2/account/activities/FILL", {"direction": "asc"})
         if status != 200 or not isinstance(js, list):
             raise BrokerUnavailable(f"fill activities unavailable (HTTP {status})")
-        return [{"exec_id": a["id"], "qty": int(_num(a["qty"])), "price": _num(a["price"])} for a in js
-                if a.get("order_id") == bid]
+        return [{"exec_id": a["id"], "qty": _qty(a.get("qty"), f"fill activity {a.get('id')} qty"),
+                 "price": _num(a["price"])} for a in js if a.get("order_id") == bid]
 
     def lookup(self, cid):
         status, js = self._get("/v2/orders:by_client_order_id", {"client_order_id": cid, "nested": "true"})
@@ -175,7 +194,8 @@ class AlpacaPaperOrderAdapter:
             raise BrokerUnavailable(f"unsupported order status {js['status']!r}: owner review")
         self._ids[cid] = js["id"]
         return {"broker_order_id": js["id"], "client_order_id": cid, "status": ORDER_STATUS.get(js["status"], "accepted"),
-                "filled_qty": int(_num(js.get("filled_qty"))), "qty": int(_num(js.get("qty"))),
+                "filled_qty": _qty(js.get("filled_qty"), f"order {js['id']} filled_qty"),
+                "qty": _qty(js.get("qty"), f"order {js['id']} qty"),
                 "executions": self._fills_for(js["id"]), "symbol": js.get("symbol"), "side": js.get("side")}
 
     def poll(self):
@@ -184,28 +204,46 @@ class AlpacaPaperOrderAdapter:
         if status != 200 or not isinstance(acts, list):
             raise BrokerUnavailable(f"fill activities unavailable (HTTP {status})")
         by_bid = {v: k for k, v in self._ids.items()}
-        out = []
+        out, new_ids = [], []
+
+        def invalid(key: str, cid: str, bid, exc: Exception) -> None:
+            # One bad record never blocks the others: it is reported once per process (the ledger's event id dedups it
+            # across restarts), it is NOT marked seen, so a later corrected copy is still ingested.
+            if key not in self._invalid_reported:
+                self._invalid_reported.add(key)
+                out.append({"update_id": f"invalid-{key}", "kind": "broker_data_invalid", "client_order_id": cid,
+                            "broker_order_id": bid, "error": str(exc)})
         for a in acts:
             cid = by_bid.get(a.get("order_id"))
-            if cid is None or a["id"] in self._seen_fills:
+            if cid is None or a["id"] in self._seen_fills or a["id"] in new_ids:
                 continue
-            self._seen_fills.add(a["id"])
+            try:                                  # parse first; a malformed activity is never marked seen or dropped
+                q = _qty(a.get("qty"), f"fill activity {a['id']} qty")
+                cum = _qty(a["cum_qty"], f"fill activity {a['id']} cum_qty") if a.get("cum_qty") is not None else None
+            except MalformedBrokerData as exc:
+                invalid(f"act-{a['id']}", cid, a.get("order_id"), exc)
+                continue
             out.append({"update_id": f"act-{a['id']}", "kind": "fill", "client_order_id": cid, "broker_order_id": a["order_id"],
-                        "exec_id": a["id"], "qty": int(_num(a["qty"])), "price": _num(a["price"]),
-                        "cum_qty": int(_num(a.get("cum_qty")))})
+                        "exec_id": a["id"], "qty": q, "price": _num(a["price"]), "cum_qty": cum})
+            new_ids.append(a["id"])
         for cid, bid in list(self._ids.items()):
             st, js = self._get("/v2/orders:by_client_order_id", {"client_order_id": cid, "nested": "true"})
             if st != 200:
                 continue
             s = js.get("status")
             if s != self._last_status.get(cid):
-                self._last_status[cid] = s
-                if s in ("canceled", "expired"):
+                if s in ("canceled", "expired"):          # parse BEFORE remembering the status (no silent drop)
+                    try:
+                        fq = _qty(js.get("filled_qty"), f"order {bid} filled_qty")
+                    except MalformedBrokerData as exc:
+                        invalid(f"st-{bid}-{s}", cid, bid, exc)
+                        continue                          # status not remembered: re-read next poll
                     out.append({"update_id": f"st-{bid}-{s}", "kind": "broker_cancelled", "client_order_id": cid,
-                                "broker_order_id": bid, "filled_qty": int(_num(js.get("filled_qty")))})
+                                "broker_order_id": bid, "filled_qty": fq})
                 elif s == "rejected":
                     out.append({"update_id": f"st-{bid}-{s}", "kind": "broker_reject", "client_order_id": cid,
                                 "broker_order_id": bid, "reason": "rejected after acceptance"})
+                self._last_status[cid] = s
             for leg in js.get("legs") or []:
                 lc = f"{cid}:stop"
                 active = leg.get("type") in ("stop", "stop_limit") and leg.get("status") in ("new", "accepted")
@@ -214,13 +252,19 @@ class AlpacaPaperOrderAdapter:
                     self._ids.setdefault(lc, leg.get("id"))
                     out.append({"update_id": f"leg-{leg.get('id')}", "kind": "leg_active", "client_order_id": lc,
                                 "broker_order_id": leg.get("id")})
+        self._seen_fills.update(new_ids)          # only valid, parsed executions are marked seen
         return out
 
     def positions(self):
         status, js = self._get("/v2/positions")
         if status != 200 or not isinstance(js, list):
             raise BrokerUnavailable(f"positions unavailable (HTTP {status})")
-        return {p["symbol"]: int(_num(p["qty"])) for p in js if _num(p.get("qty"))}
+        out = {}
+        for p in js:                              # signed, exact; a fractional position is never reported as flat
+            q = _qty(p.get("qty"), f"position {p.get('symbol')} qty", allow_negative=True)
+            if q:
+                out[p["symbol"]] = q
+        return out
 
     def open_orders(self):
         status, js = self._get("/v2/orders", {"status": "open", "nested": "true", "limit": 500})
@@ -229,7 +273,8 @@ class AlpacaPaperOrderAdapter:
         if len(js) >= 500:
             raise BrokerUnavailable("open-order page full: list may be truncated")
         return [{"client_order_id": o.get("client_order_id"), "symbol": o.get("symbol"), "side": o.get("side"),
-                 "qty": int(_num(o.get("qty"))), "status": o.get("status")} for o in js]
+                 "qty": _qty(o.get("qty"), f"open order {o.get('client_order_id')} qty"), "status": o.get("status")}
+                for o in js]
 
     def account(self):
         status, js = self._get("/v2/account")

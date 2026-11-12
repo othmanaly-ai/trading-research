@@ -195,6 +195,7 @@ def test_api_serves_the_same_records_and_writes_nothing(tmp_path, monkeypatch):
         stop.set(); httpd.shutdown(); httpd.server_close()
     direct = S.run("s11")
     assert api["mode"] == "LOCAL_EXECUTION_SIMULATION" and api["selected"]["id"] == "s11"
-    assert api["selected"]["orders"] == json.loads(json.dumps(direct["orders"]))
+    from trading.execution_lab.quantity import jsonable          # exact Decimal quantities -> JSON numbers
+    assert api["selected"]["orders"] == json.loads(json.dumps(jsonable(direct["orders"])))
     assert api["selected"]["emergency_stop"]["overall"] == "INCOMPLETE" and len(api["scenarios"]) == len(S.SCENARIOS)
     assert all(s["passed"] for s in api["scenarios"]) and api["policy_gaps"]
