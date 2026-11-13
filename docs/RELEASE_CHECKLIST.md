@@ -54,8 +54,8 @@ A count of passing tests is never a readiness claim. It is a precondition at mos
 | EX9 | Independent accounting and reconciliation | Implemented and verified | offline; differences recorded, never forced |
 | EX10 | Execution-policy values | **Awaiting owner decisions A1-A6** | 11 of 11 fields UNSET; each blocks what it governs |
 | EX11 | Session-limit values for the paper test | **Awaiting owner decision S1** | 6 of 6 UNSET; blank in the plan |
-| EX12 | Paper-only network transport | Missing (needs **S3**) | not built |
-| EX13 | Supervised session runner | Missing (needs **S3**) | not built |
+| EX12 | Paper-only network transport | Implemented but unverified | built and tested **offline** 2026-11-12 (owner items 15-16); never connected (`tests/test_paper_transport.py`) |
+| EX13 | Supervised session runner | Implemented but unverified | built and tested **offline**; never run; every write refused until the owner's settings and authorization exist (`tests/test_paper_session.py`) |
 | EX14 | Broker behaviours confirmed at the paper broker | Missing | only the supervised paper test can establish them |
 | EX15 | Real-world fill quality and slippage | Missing | **paper fills cannot establish it**; only real-money fills can |
 
@@ -77,7 +77,7 @@ A count of passing tests is never a readiness claim. It is a precondition at mos
 | AU1 | Intended paper account confirmed | Implemented and verified | confirmed 2026-11-12 01:30 UTC; identification only |
 | AU2 | Written paper-test authorization | **Awaiting owner decision S6** | only the owner writes `config/paper_order_test_authorization.json` |
 | AU3 | Strategy approval | **Awaiting owner decision R3** | none |
-| AU4 | Approval to build the paper transport and runner | **Awaiting owner decision S3** | open |
+| AU4 | Approval to build the paper transport and runner | Implemented and verified | approved 2026-11-12 (items 15-16: build and offline test only) |
 
 ## E. Live-release boundary (live trading stays technically unavailable)
 

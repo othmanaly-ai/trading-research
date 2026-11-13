@@ -82,10 +82,13 @@ def _static() -> list[dict]:
         _i("execution", "EX9", "Independent accounting and session reconciliation (orders, fills, positions, cash)", "VERIFIED",
            ["trading/execution_lab/lab.py", "tests/test_execution_core.py", "tests/test_paper_session_controls.py"],
            OFF + "; differences are recorded, never forced to balance"),
-        _i("execution", "EX12", "Paper-only network transport (paper host allowlist, live host unreachable)", "MISSING",
-           ["docs/PAPER_MECHANICS_SESSION_PLAN.md"], "not built; building it needs approval", "S3"),
-        _i("execution", "EX13", "Supervised session runner (checks the authorization file and plan hash, wires the controls)",
-           "MISSING", ["docs/PAPER_MECHANICS_SESSION_PLAN.md"], "not built; building it needs approval", "S3"),
+        _i("execution", "EX12", "Paper-only network transport (exact paper host, no redirects, write gate)",
+           "IMPLEMENTED_UNVERIFIED", ["tests/test_paper_transport.py", "docs/PAPER_MECHANICS_SESSION_PLAN.md"],
+           "built and tested OFFLINE 2026-11-12 (owner approval items 15-16); never connected to Alpaca"),
+        _i("execution", "EX13", "Supervised session runner (authorization, plan hash, window, settings, account before "
+           "every write)", "IMPLEMENTED_UNVERIFIED", ["tests/test_paper_session.py", "docs/PAPER_MECHANICS_SESSION_PLAN.md"],
+           "built and tested OFFLINE 2026-11-12; never run; every write refused until the owner's settings and written "
+           "authorization exist"),
         _i("execution", "EX14", "Documented broker behaviours confirmed at the paper broker (acknowledgement, lookup by client "
            "order id, cancel confirmation, fill reporting)", "MISSING", ["docs/PAPER_MECHANICS_SESSION_PLAN.md"],
            "only the supervised paper test can establish these; it has not run", "S6"),
@@ -109,7 +112,8 @@ def _static() -> list[dict]:
         _i("authorization", "AU3", "Approval of a strategy for paper or live use", "OWNER_DECISION",
            ["config/approved_strategies.json"], "none approved", "R3"),
         _i("authorization", "AU4", "Approval to build the paper network transport and session runner (no orders)",
-           "OWNER_DECISION", ["docs/PAPER_MECHANICS_SESSION_PLAN.md"], "open", "S3"),
+           "VERIFIED", ["docs/PAPER_MECHANICS_SESSION_PLAN.md"],
+           "approved 2026-11-12 (items 15-16): build and offline test only; no connection, no orders"),
         # ------------------------------------------------ live-release boundary
         _i("live", "LV1", "Live trading technically unavailable (paper and data hosts only; read-only client)", "VERIFIED",
            ["trading/alpaca_client.py", "tests/test_alpaca_client.py", "tests/test_safety.py"],

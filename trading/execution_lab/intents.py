@@ -18,7 +18,8 @@ NO_STRATEGY = "NO APPROVED ACTIVE STRATEGY"
 
 @dataclass(frozen=True)
 class IntentSource:
-    kind: str                 # "strategy" (needs approval) | "lab_synthetic" (simulation only)
+    kind: str                 # "strategy" (needs approval) | "lab_synthetic" (simulation only) |
+                              # "mechanics_test" (scripted paper-mechanics orders under a written owner authorization)
     strategy_id: str
     version: str
     note: str = ""
@@ -53,6 +54,9 @@ def source_refusal(source: IntentSource, path: Path = REGISTRY) -> str | None:
     """Why this intent source may not create orders, or None."""
     if source.kind == "lab_synthetic":
         return None          # simulation-only intents; the fake broker is the only possible destination in the lab
+    if source.kind == "mechanics_test":
+        return None          # scripted paper-mechanics orders (not a strategy, no signal); every send still needs the
+                             # supervised session's write gate, which requires the owner's written authorization
     if source.kind != "strategy":
         return f"unknown intent source kind {source.kind!r}"
     approved = approved_strategies(path)

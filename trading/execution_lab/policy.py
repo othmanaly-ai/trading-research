@@ -20,7 +20,8 @@ DECISIONS = {
     "order_type": ("A2", "entry order type (for example limit)"),
     "time_in_force": ("A2", "how long an entry order may work (day, ioc, fok)"),
     "protection_method": ("A2", "how filled shares get a broker-side stop: bracket or stop_after_fill"),
-    "max_unprotected_seconds": ("A3", "longest time filled shares may be without an active stop"),
+    "max_unprotected_seconds": ("A3", "unprotected-time escalation threshold (not a guaranteed maximum: exposure "
+                                       "continues until a stop or exit is confirmed)"),
     "unprotected_exceeded_action": ("A3", "what happens when that time is exceeded"),
     "unknown_escalation_seconds": ("A4", "when an unresolved unknown outcome is escalated to the owner"),
     "cancel_confirm_timeout_seconds": ("A5", "when an unconfirmed cancellation is re-read and escalated"),

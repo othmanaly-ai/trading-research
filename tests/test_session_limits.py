@@ -208,7 +208,7 @@ def test_exhausted_cleanup_shows_position_and_open_orders_together_and_keeps_obs
     assert r["requested"] is False and "AUTHORIZED BUDGET EXHAUSTED" in r["status"]
     assert b.submit_calls == calls_submit and b.cancel_calls == calls_cancel     # nothing beyond the authorization
     item = next(x for x in lab.attention() if x["what"].startswith("CLEANUP CAPACITY EXHAUSTED"))
-    assert item["positions"] == {"SYN": 1}
+    assert item["positions"] == {"SYN": {"qty": 1}}
     states = {o["order_id"]: o["state"] for o in item["open_orders"]}
     assert states[e2["order_id"]] == L.CANCEL_PENDING                            # never assumed cancelled
     assert "NOT finished, NOT flat, NOT safe" in item["action"]

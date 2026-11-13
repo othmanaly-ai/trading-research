@@ -38,6 +38,12 @@ from typing import Protocol
 from trading.execution_lab import quantity as Q
 from trading.execution_lab.fake_broker import BrokerUnavailable, ConnectionLost, MalformedBrokerData
 
+
+class LocallyRefused(Exception):
+    """Raised by a transport that refused a request BEFORE sending anything (for example a path not on its allowlist
+    or a failed write gate). The adapter turns it into a local rejection (submit) or BrokerUnavailable (reads)."""
+
+
 ORDER_STATUS = {      # Alpaca status -> execution-core status
     "new": "accepted", "accepted": "accepted", "pending_new": "accepted", "accepted_for_bidding": "accepted",
     "partially_filled": "partially_filled", "filled": "filled", "canceled": "cancelled", "expired": "cancelled",
@@ -141,6 +147,9 @@ class AlpacaPaperOrderAdapter:
             status, js = self.t.request("POST", "/v2/orders", body=body)
         except TimeoutError as exc:
             raise ConnectionLost(f"no response to POST /v2/orders: {exc}") from exc
+        except LocallyRefused as exc:                          # refused before sending: nothing reached the broker
+            return {"status": "rejected", "reason": f"LOCAL TRANSPORT REFUSED: {exc}", "broker_order_id": None,
+                    "local": True}
         if status == 200:
             self._ids[cid] = js["id"]
             legs = [{"client_order_id": f"{cid}:stop", "broker_order_id": l.get("id"), "status": l.get("status")}
@@ -163,6 +172,8 @@ class AlpacaPaperOrderAdapter:
             status, js = self.t.request("DELETE", f"/v2/orders/{bid}")
         except TimeoutError as exc:
             raise BrokerUnavailable(f"no response to cancel: {exc}") from exc
+        except LocallyRefused as exc:
+            raise BrokerUnavailable(f"LOCAL TRANSPORT REFUSED: {exc}") from exc
         if status == 204:
             return {"status": "requested"}
         if status == 422:
@@ -175,6 +186,8 @@ class AlpacaPaperOrderAdapter:
             status, js = self.t.request("GET", path, params=params)
         except TimeoutError as exc:
             raise BrokerUnavailable(str(exc)) from exc
+        except LocallyRefused as exc:
+            raise BrokerUnavailable(f"LOCAL TRANSPORT REFUSED: {exc}") from exc
         return status, js
 
     def _fills_for(self, bid: str) -> list[dict]:

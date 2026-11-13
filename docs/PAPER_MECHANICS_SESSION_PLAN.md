@@ -196,8 +196,8 @@ A session report states which documented behaviours held and lists the measured 
 | **Session limits** (position, open orders, exposure, test loss, reserved cleanup capacity separate from the entry budget) | **built and verified offline 2026-11-12** (`trading/execution_lab/session_limits.py`); values blank (S1) |
 | Preflight (10 checks) | built; fails today, as intended |
 | Execution-policy values | **UNSET** (A1-A6) |
-| Paper-only network transport | **not built** (S3) |
-| Session runner: authorization file and plan hash, window, price bounds, wiring of all the above | **not built** (S3) |
+| Paper-only network transport (`trading/paper_adapter/transport.py`) | **built and tested OFFLINE 2026-11-12** (items 15): exact paper host, path allowlist, no redirects or proxies, write gate before every POST/DELETE; never connected |
+| Session runner (`trading/paper_adapter/session.py`, `python -m trading.paper_adapter check\|observe\|run`) | **built and tested OFFLINE 2026-11-12** (item 16): authorization, plan hash, window and expiry, owner settings, account identity and the order guard before every write; kill switch before entries; read-only observation never stops; never run |
 | Written authorization | **not given** (S6) |
 
 ## 10. Broker behaviours this test itself would establish
@@ -220,7 +220,7 @@ You would write `config/paper_order_test_authorization.json` yourself (it does n
  "plan": "docs/PAPER_MECHANICS_SESSION_PLAN.md", "plan_sha256": "<hash of this file at approval>",
  "account_ref": "df0ca3cbd37a", "host": "https://paper-api.alpaca.markets",
  "session_date": "<YYYY-MM-DD>", "window_et": "<start-end>", "symbol": "<instrument>",
- "order_types": ["<type/time in force>"], "max_qty_per_order": "<n>", "max_position": "<n>", "max_open_orders": "<n>",
+ "order_types": ["<type/time in force, e.g. limit/day and, if a protective stop is approved, stop/day>"], "max_qty_per_order": "<n>", "max_position": "<n>", "max_open_orders": "<n>",
  "max_entry_orders": "<n>", "max_cleanup_orders": "<n>", "max_cancels": "<n>", "max_notional": "<dollars>", "test_loss_limit": "<dollars>",
  "max_unprotected_seconds": "<s>", "authorized_by": "<you>", "authorized_utc": "<time>", "expires_utc": "<end of window>"}
 ```

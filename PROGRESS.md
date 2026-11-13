@@ -1171,6 +1171,37 @@ pipeline -> watch progress -> cancel if needed -> open the report.
 - **Fingerprint:** `6cc6999855edd4f1` before and after.
 - **Production:** not touched.
 
+## 2026-11-12 (night): paper-only connection and supervised session runner, built and tested OFFLINE
+
+The owner approved items 15 and 16 only: build and test offline. No connection was made, no settings were recorded, no
+authorization exists, and nothing was sent.
+
+- **`trading/paper_adapter/transport.py`:** the only module that can make broker HTTP writes.
+  - Exact paper host and a path allowlist.
+  - Refuses alternate hosts, `..`, `//`, `@`, percent-encoding and control characters.
+  - Redirects are never followed; a redirect or foreign answer to a write is an UNKNOWN outcome.
+  - Environment proxies are ignored.
+  - The write gate runs before every POST and DELETE.
+  - Credentials come only from the existing loader and are never shown.
+- **`trading/paper_adapter/authorization.py`:** reads the owner-written file; never creates it. Checks the plan
+  SHA-256, the confirmed account, the paper host, the day, the window and the expiry before every write.
+- **`trading/paper_adapter/session.py` + `__main__.py`** (`check` offline | `observe` | `run`):
+  - It reuses the execution core, adapter, controls, preflight and intended account.
+  - Before every write: the order guard, authorization, owner settings (all blank, so all writes are refused), paper
+    host and account identity. The kill switch blocks entries.
+  - Observation (GET only) never stops.
+  - The report is COMPLETE only when broker-verified flat with nothing outstanding. A halted script is never COMPLETE.
+  - A restart never re-runs the script.
+  - It refuses inside a packaged app.
+  - The launcher is the only paper_adapter file allowed to read the kill switch and the acceptance snapshot; the
+    boundary test lists the exact names.
+- **New intent source `mechanics_test`:** scripted orders, explicitly not a strategy.
+- **Tests:** `tests/test_paper_transport.py` (27) and `tests/test_paper_session.py` (11). They cover defaults blocking,
+  the full simulated script, plan, account, window, day and expiry, the kill switch, unknown outcomes, fractional
+  exposure, exhausted cleanup, a fresh-process restart, and the real transport class behind the session. Outbound
+  connections are blocked in every test.
+- **Fingerprint:** `6cc6999855edd4f1` unchanged.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

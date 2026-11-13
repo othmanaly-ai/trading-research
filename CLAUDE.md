@@ -146,6 +146,9 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
 - `docs/RELEASE_CHECKLIST.md`, `trading/dashboard/release_checklist.py` (`/api/release`, Command Centre). Four categories
   judged separately (operational, broker execution, strategy, authorization) plus the live boundary. Record-based statuses
   come from records; every item names existing evidence or an owner decision. Never declare readiness from test counts.
+- Paper-order transport and supervised runner (`trading/paper_adapter/transport.py`, `session.py`, `__main__.py`): built
+  and tested OFFLINE only (owner items 15-16, 2026-11-12). Never run `run` or `observe`, never write
+  `config/paper_order_test_authorization.json`, and never record owner settings; those are the owner's. `check` is offline.
 - Session limits (`trading/execution_lab/session_limits.py`) are UNSET until the owner fills
   `docs/PAPER_MECHANICS_SESSION_PLAN.md` section 2; unset blocks entries. Never choose those values.
 

@@ -602,11 +602,11 @@ def cleanup_exhaustion(st: dict, events: list[dict]) -> dict | None:
                     "label": L.LABEL.get(o.state, o.state), "qty": o.qty, "filled_qty": o.filled_qty,
                     "remaining_qty": o.remaining_qty}
                    for o in st["orders"].values() if o.state in L.LIVE or o.state == L.HELD]
-    positions = {s: v["qty"] for s, v in st["positions"].items()}
+    positions = {s: {"qty": v["qty"]} for s, v in st["positions"].items()}
     if not refused or not (open_orders or positions):
         return None
     return {"what": f"CLEANUP CAPACITY EXHAUSTED: {len(refused)} risk-reducing action(s) refused; still open: "
-                    + ", ".join([f"{s} {Q.text(q)} held" for s, q in positions.items()]
+                    + ", ".join([f"{s} {Q.text(v['qty'])} held" for s, v in positions.items()]
                                 + [f"{o['order_id']} {o['side']} {o['label']}" for o in open_orders]),
             "action": CLEANUP_EXHAUSTED_ACTION, "positions": positions, "open_orders": open_orders,
             "refused": [{"seq": e["seq"], "order_id": e["order_id"], "kind": e["kind"]} for e in refused]}
