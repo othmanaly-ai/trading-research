@@ -431,3 +431,18 @@ pre.json { max-height: 260px; overflow: auto; background: #0f0c26; padding: 8px;
 .cd-trace { padding-left: 20px; }
 .cd-trace li { margin: 3px 0; }
 .cd-tables { margin-top: 12px; }
+
+/* ---------------------------------------------------------------- Scan board, research funnel, activity tape */
+.dt-tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.dt-track { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel); }
+.dt-track h4 { margin: 0 0 4px; }
+.dt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.dt-tile { border: 1px solid; border-left-width: 4px; border-radius: 8px; padding: 8px 10px; background: var(--panel); }
+.dt-tile-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.dt-dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 4px 0; }
+.dt-dl dt { color: var(--muted); }
+.dt-dl dd { margin: 0; }
+.dt-funnel { display: grid; gap: 4px; max-width: 720px; }
+.dt-stage { display: grid; grid-template-columns: minmax(150px, 230px) 1fr 32px; gap: 8px; align-items: center; }
+.dt-bar { height: 10px; background: rgba(47, 42, 94, 0.6); border-radius: 5px; overflow: hidden; }
+.dt-bar span { display: block; height: 100%; background: var(--indigo); }

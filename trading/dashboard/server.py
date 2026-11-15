@@ -19,6 +19,7 @@ Endpoints:
   GET  /api/workflows            coordinator research workflows (tasks, evidence, report); read-only
   GET  /api/execution-lab[?scenario=s01..s12]  LOCAL EXECUTION SIMULATION (fake broker, synthetic; no orders exist)
   GET  /api/desk[?run=<trace run id>]  research desk: six departments, task states from records, Command Centre (read-only)
+  GET  /api/desk-tracks                 scan board (no prices), research funnel, activity tape, readiness tracks
   GET  /api/connected[?scenario=s04]    connected desk: 8 responsibilities, typed edges, one record trace, one SIMULATION
   GET  /api/release                     release checklist: four separate categories + live boundary, statuses from records
   GET  /api/release/evidence?path=<p>   plain text of one evidence file named by the checklist (allowlist only)
@@ -555,6 +556,9 @@ def make_handler(ctrl: ReplayController, history_root: Path = HISTORY_DIR):
                 from trading.dashboard import desk                   # read-only; runs nothing
                 run = parse_qs(urlparse(self.path).query).get("run", [None])[0]
                 return self._json(desk.collect(trace_run=run))
+            if path == "/api/desk-tracks":
+                from trading.dashboard import tracks                   # read-only: scan board, funnel, tape, tracks
+                return self._json(tracks.collect())
             if path == "/api/connected":
                 from trading.dashboard import connected                # read-only; composes desk, release, one simulation
                 sc = parse_qs(urlparse(self.path).query).get("scenario", [None])[0]
