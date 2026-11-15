@@ -9,6 +9,7 @@ import { etTime } from "./Overview";
 // its once-only effect is keyed to that record's id.
 
 const CityView = lazy(() => import("./CityView"));
+const ConnectedDeskView = lazy(() => import("./ConnectedDeskView"));
 
 interface Task {
   id: string; department: string; title: string; purpose: string; kind: string; handler: string; inputs: string[];
@@ -69,6 +70,24 @@ function State({ s }: { s: string }) {
 }
 
 export default function DeskView({ reducedMotion }: { reducedMotion: boolean }) {
+  const [deskMode, setDeskMode] = useState<"desk" | "connected">(() => {
+    const m = new URLSearchParams(window.location.search).get("desk");
+    return m === "connected" ? m : "desk";
+  });
+  const tabs = (
+    <div className="cd-tabs" role="tablist" aria-label="Research desk views">
+      <button role="tab" aria-selected={deskMode === "desk"} onClick={() => setDeskMode("desk")}>Departments</button>
+      <button role="tab" aria-selected={deskMode === "connected"} onClick={() => setDeskMode("connected")}>Connected desk</button>
+    </div>);
+  if (deskMode === "connected") return (
+    <section className="panel wide depmap desk" aria-label="Research desk">
+      <h2>Research desk</h2>{tabs}
+      <Suspense fallback={<p className="empty">Loading connected desk…</p>}><ConnectedDeskView reducedMotion={reducedMotion} /></Suspense>
+    </section>);
+  return <DeskDepartments reducedMotion={reducedMotion} tabs={tabs} />;
+}
+
+function DeskDepartments({ reducedMotion, tabs }: { reducedMotion: boolean; tabs: ReactNode }) {
   const [tick, setTick] = useState(0);
   useEffect(() => { const id = setInterval(() => setTick((t) => t + 1), 15000); return () => clearInterval(id); }, []);
   const [run, setRun] = useState<string | null>(null);
@@ -116,6 +135,7 @@ export default function DeskView({ reducedMotion }: { reducedMotion: boolean }) 
   return (
     <section className="panel wide depmap desk" aria-label="Research desk">
       <h2>Research desk <span className="small muted">six departments · real records · read-only · built {etTime(data.generated_utc)}</span></h2>
+      {tabs}
       <p className="small">{data.label}. Each department is a set of tasks; a state comes from a stored record, and with no record it is
         <strong> UNKNOWN</strong>. A building is not a worker: only the market-data worker and the dry-run runner are continuous processes.</p>
       {data.input_errors.length > 0 && <p className="warn small">Sources that could not be read (shown as UNKNOWN): {data.input_errors.join(" · ")}</p>}

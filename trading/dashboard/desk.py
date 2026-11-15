@@ -77,6 +77,17 @@ def _age_s(ts, now):
     return round((now - t).total_seconds()) if t else None
 
 
+# Evidence older than this is no longer current: its status is shown as UNKNOWN (STALE), never as a pass.
+# The city server records "alive" every 15 s and readiness every 60 s (trading/monitor/control.py).
+SERVER_STALE_S = 120            # 8 missed 15-second heartbeats
+READINESS_STALE_S = 300         # 5 missed 60-second readiness checks
+
+
+def _observed(ts, now) -> str:
+    age = _age_s(ts, now)
+    return f"observed {ts} ({age} s ago)" if age is not None else "never observed"
+
+
 def _task(tid, dept, title, purpose, kind, handler, inputs, data_mode, state, *, latest=None, outcome=None,
           output=None, blocker=None, upstream=(), downstream=(), freshness=None, evidence=(), note=None, record=None,
           simulation_only=None, execution_path=None):
@@ -251,9 +262,15 @@ def risk_office(inp, now):
               "DRY_RUN", "IDLE" if ops else "UNKNOWN", outcome=f"{ops.get('approved_strategy', 'UNKNOWN')}; kill switch "
               f"{'ON' if ks.get('on') else 'off' if ks else 'UNKNOWN'}", upstream=["op_dry_run"], downstream=[],
               simulation_only=False, execution_path="none (always denies)"),
-        _task("ro_reconciliation", "risk", "Broker position reconciliation", "Compare intended and broker positions",
-              "deterministic software (not written)", "NOT IMPLEMENTED", [], "none", "NOT IMPLEMENTED",
-              blocker="Order submission disabled; nothing to reconcile.", upstream=[], downstream=[]),
+        _task("ro_reconciliation", "risk", "Broker position reconciliation", "Compare ledger orders, fills, positions and cash "
+              "with the broker; record differences, never force a balance", "deterministic software",
+              "trading/execution_lab/lab.py: reconcile (through the order adapter)", ["execution ledger", "broker reads (GET)"],
+              "OFFLINE TESTS ONLY", "IDLE",
+              outcome="Implemented. Verified OFFLINE (fake broker and a simulated Alpaca API: tests/test_execution_core.py, "
+                      "tests/test_exact_quantities.py). UNVERIFIED at the broker: no paper session has run.",
+              blocker="Not verified against Alpaca: needs the supervised paper session (owner settings and written authorization).",
+              upstream=[], downstream=[], simulation_only=True,
+              execution_path="offline only; never run against Alpaca"),
     ]
 
 
@@ -268,25 +285,53 @@ def operations_dept(inp, now):
     today = now.date().isoformat()
     store_today = run.get("session_date") == today or (run.get("started_utc") or "").startswith(today)
     status_file = inp.get("runner_status") or {}
-    discrepancy = None
+    discrepancy, unavailable = None, None
     if ops.get("records_visible") is False:            # confirmed cause: app-container private copy (paths.view_redirected)
-        discrepancy = ops.get("note")
+        unavailable = "UNAVAILABLE: " + str(ops.get("note") or "authoritative dry-run records are not readable from this process")
     elif status_file.get("session_date") == today and not store_today:
         discrepancy = (f"runner status file shows run {status_file.get('run_id')} for {today} with heartbeat "
                        f"{status_file.get('heartbeat_utc')}, but the operations store has no run record for {today} "
                        f"(latest {run.get('run_id')}). Acceptance can only count stored records; investigate after the close.")
-    dry_state = ("FAILED" if discrepancy else "RUNNING" if run.get("alive") else "IDLE") if ops else "UNKNOWN"
+    # Unreadable records prove nothing either way: UNKNOWN, never FAILED. A real record discrepancy stays FAILED.
+    if not ops or unavailable:
+        dry_state = "UNKNOWN"
+    else:
+        dry_state = "FAILED" if discrepancy else "RUNNING" if run.get("alive") else "IDLE"
+    rd_last = max((c.get("checked_utc") or "" for c in rd.values()), default=None) or None
+    rd_age = _age_s(rd_last, now)
+    rd_stale = rd_age is None or rd_age > READINESS_STALE_S
+    if not rd or rd_stale:
+        health_state = "UNKNOWN"
+    else:
+        health_state = "FAILED" if any(c.get("status") == "FAIL" for c in rd.values()) else "SUCCEEDED"
+    srv = inp.get("server_run") or {}
+    srv_age = _age_s(srv.get("last_alive_utc"), now)
+    if not srv:
+        srv_note = "no city-server run record"
+    elif srv.get("stopped_utc"):
+        srv_note = f"city server pid {srv.get('pid')} recorded a stop at {srv.get('stopped_utc')}"
+    elif srv_age is None or srv_age > SERVER_STALE_S:
+        ago = f" ({srv_age} s ago)" if srv_age is not None else ""
+        srv_note = (f"STALE: city server pid {srv.get('pid')} last recorded alive {srv.get('last_alive_utc')}{ago}; "
+                    "no current evidence that it is running (cause unknown unless its logs show one)")
+    else:
+        srv_note = None
+    health_text = "; ".join(f"{k} {v.get('status')}" for k, v in rd.items())
     tasks = [
         _task("op_health", "operations", "Server and worker health checks", "Deterministic readiness checks over real records",
               "deterministic software", "trading/monitor/readiness.py", ["processes", "heartbeat", "store", "calendar", "disk"],
-              "REAL records", "FAILED" if any(c.get("status") == "FAIL" for c in rd.values()) else ("SUCCEEDED" if rd else "UNKNOWN"),
-              latest=max((c.get("checked_utc") or "" for c in rd.values()), default=None) or None,
-              outcome="; ".join(f"{k} {v.get('status')}" for k, v in rd.items()) or "no stored readiness record",
+              "REAL records", health_state, latest=rd_last,
+              outcome=(("STALE: " if rd_stale else "") + health_text) if rd else "no stored readiness record",
+              freshness=_observed(rd_last, now),
+              blocker=(f"readiness last {_observed(rd_last, now)}; older than {READINESS_STALE_S} s, so not current"
+                       if rd and rd_stale else None),
               output="/api/monitor/readiness", upstream=["dc_collection", "dc_freshness"], downstream=["op_incidents"],
               note=("WARNING: " + rd["code_version"]["summary"]) if rd.get("code_version", {}).get("status") == "WARNING" else None),
         _task("op_supervision", "operations", "Worker supervision and recovery", "Relaunch a crashed worker (max 6 per hour)",
               "deterministic software (inside the city server)", "trading/monitor/control.py", ["worker heartbeat"],
-              "REAL records", DEPMAP_STATE.get(sv.get("status"), "UNKNOWN"), outcome="; ".join(sv.get("evidence", [])) or None,
+              "REAL records", "UNKNOWN" if srv_note else DEPMAP_STATE.get(sv.get("status"), "UNKNOWN"),
+              latest=srv.get("last_alive_utc"), freshness=_observed(srv.get("last_alive_utc"), now),
+              outcome=srv_note or "; ".join(sv.get("evidence", [])) or None, blocker=srv_note,
               upstream=["op_health"], downstream=["dc_collection"]),
         _task("op_incidents", "operations", "Incidents", "Open, observe and resolve incidents from failed checks",
               "deterministic software", "trading/monitor/readiness.py (incidents)", ["readiness checks"], "REAL records",
@@ -301,13 +346,13 @@ def operations_dept(inp, now):
         _task("op_dry_run", "operations", "Automatic session dry run (Milestone 1)", "Record every decision minute; entries always denied",
               "deterministic software, started by the owner", "trading/operations/runner.py", ["calendar", "monitoring health", "approvals (empty)"],
               "DRY_RUN · no orders", dry_state, latest=run.get("started_utc"),
-              outcome=(f"readiness check: {runner_rd.get('summary')}" if runner_rd else None),
-              blocker=discrepancy, upstream=["op_health"], downstream=["ro_dry_run_gate", "op_acceptance"],
+              outcome=unavailable or (f"readiness check: {runner_rd.get('summary')}" if runner_rd else None),
+              blocker=discrepancy or unavailable, upstream=["op_health"], downstream=["ro_dry_run_gate", "op_acceptance"],
               record={"store_latest_run": run.get("run_id"), "status_file_run": status_file.get("run_id")}),
         _task("op_acceptance", "operations", "Dry-run acceptance (5 consecutive PASS sessions)", "Classify each session from stored records",
               "deterministic software", "trading/operations/report.py", ["operations store"], "REAL records",
               "UNKNOWN" if ops.get("records_visible") is False else "IDLE" if ops else "UNKNOWN",
-              blocker=ops.get("note") if ops.get("records_visible") is False else None,
+              blocker=unavailable,
               outcome=f"streak {(ops.get('acceptance') or {}).get('current_streak')} of {(ops.get('acceptance') or {}).get('required_consecutive_passes')}; "
                       + "; ".join(f"{s['session_date']} {s['classification']}" for s in (ops.get("acceptance") or {}).get("sessions", [])),
               upstream=["op_dry_run"], downstream=[]),

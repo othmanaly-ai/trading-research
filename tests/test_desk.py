@@ -24,7 +24,7 @@ def base_inputs(**over):
                          "report": {"status": "OK", "evidence": []}},
         "readiness": {"heartbeat": {"status": "PASS", "summary": "1 s", "checked_utc": NOW.isoformat()},
                       "latest_data": {"status": "PASS", "summary": "fresh", "checked_utc": NOW.isoformat()}},
-        "incidents": [], "server_run": {"pid": 1, "started_utc": NOW.isoformat()}, "finalized_sessions": [],
+        "incidents": [], "server_run": {"pid": 1, "started_utc": NOW.isoformat(), "last_alive_utc": NOW.isoformat()}, "finalized_sessions": [],
         "reliability": {"target": 5, "current_consecutive": 4, "gap": "no capture threshold"},
         "trace": None, "trace_runs": [],
         "operations": {"order_gate": {"enabled": False}, "kill_switch": {"on": False}, "approved_strategy": "approved: NONE",
@@ -48,7 +48,7 @@ def test_every_state_is_honest_and_from_the_allowed_set():
     assert {x["state"] for x in t.values()} <= set(desk.STATES)
     assert [x["id"] for x in d["departments"]] == ["data", "research", "risk", "operations", "archive", "command"]
     assert t["op_gate"]["state"] == "NOT IMPLEMENTED" and "PROPOSED" in t["op_gate"]["blocker"]
-    assert t["ro_reconciliation"]["state"] == "NOT IMPLEMENTED"
+    assert t["ro_reconciliation"]["state"] == "IDLE" and "UNVERIFIED at the broker" in t["ro_reconciliation"]["outcome"]
     assert t["ro_order_gate"]["state"] == "DISABLED"
     for rid in ("ro_sizing", "ro_exposure", "ro_loss_halt"):                    # simulation only; no execution path
         assert t[rid]["simulation_only"] is True and t[rid]["execution_path"] == "none" and "NO" in t[rid]["outcome"]
@@ -158,3 +158,33 @@ def test_api_desk_serves_the_same_records(traced, tmp_path, monkeypatch):
     assert t["dc_inventory"]["state"] == "SUCCEEDED" and t["ea_reports"]["state"] == "SUCCEEDED"
     assert t["ro_order_gate"]["state"] in ("DISABLED", "UNKNOWN")
     assert all(x["state"] != "RUNNING" for x in t.values() if x["id"] in ("dc_inventory", "op_reliability", "ea_reports"))
+
+
+# ---------------------------------------------------------------- status-display corrections (2026-11-12)
+
+def test_reconciliation_is_shown_as_verified_offline_and_unverified_at_the_broker():
+    t = tasks(desk.build_desk(base_inputs(), NOW))["ro_reconciliation"]
+    assert t["state"] == "IDLE" and t["state"] not in ("SUCCEEDED", "NOT IMPLEMENTED")
+    assert "Verified OFFLINE" in t["outcome"] and "UNVERIFIED at the broker" in t["outcome"]
+    assert t["simulation_only"] is True and "never run against Alpaca" in t["execution_path"]
+
+
+def test_unreadable_dry_run_records_are_unknown_unavailable_not_failed():
+    ops = {**base_inputs()["operations"], "records_visible": False, "note": "records NOT VISIBLE from this process"}
+    t = tasks(desk.build_desk(base_inputs(operations=ops), NOW))
+    assert t["op_dry_run"]["state"] == "UNKNOWN" and t["op_dry_run"]["blocker"].startswith("UNAVAILABLE")
+    assert t["op_acceptance"]["state"] == "UNKNOWN" and t["op_acceptance"]["blocker"].startswith("UNAVAILABLE")
+
+
+def test_server_health_shows_its_observation_time_and_goes_stale():
+    fresh = tasks(desk.build_desk(base_inputs(), NOW))
+    assert fresh["op_health"]["state"] == "SUCCEEDED" and NOW.isoformat() in fresh["op_health"]["freshness"]
+    assert fresh["op_supervision"]["state"] != "UNKNOWN" and "observed" in fresh["op_supervision"]["freshness"]
+    later = NOW + timedelta(seconds=desk.READINESS_STALE_S + 1)
+    t = tasks(desk.build_desk(base_inputs(), later))
+    assert t["op_health"]["state"] == "UNKNOWN" and t["op_health"]["outcome"].startswith("STALE")
+    assert t["op_supervision"]["state"] == "UNKNOWN" and t["op_supervision"]["blocker"].startswith("STALE")
+    assert "cause unknown" in t["op_supervision"]["blocker"]
+    stopped = base_inputs(server_run={"pid": 9, "started_utc": NOW.isoformat(), "last_alive_utc": NOW.isoformat(),
+                                      "stopped_utc": NOW.isoformat()})
+    assert tasks(desk.build_desk(stopped, NOW))["op_supervision"]["state"] == "UNKNOWN"
