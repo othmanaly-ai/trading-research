@@ -37,7 +37,7 @@ from trading.execution_lab import quantity as Q
 from trading.execution_lab import session_limits as SL
 from trading.execution_lab.fake_broker import BrokerUnavailable, ConnectionLost, FakeBroker, MalformedBrokerData
 from trading.execution_lab.intents import LAB_SYNTHETIC, IntentSource, source_refusal
-from trading.execution_lab.policy import APPROVED, ExecutionPolicy, describe_missing
+from trading.execution_lab.policy import UNSET, ExecutionPolicy, describe_missing
 from trading.risk import OWNER_BASELINE_2026_11_03, RiskLimits, RiskState, size_position
 
 CRASH_EXIT_CODE = 86
@@ -128,7 +128,7 @@ def _ts(s: str) -> datetime:
 
 class Lab:
     def __init__(self, ledger: L.Ledger, broker, clock: Clock, config: LabConfig | None = None,
-                 restart: bool = False, policy: ExecutionPolicy = APPROVED, entry_controls=None,
+                 restart: bool = False, policy: ExecutionPolicy = UNSET, entry_controls=None,
                  session_limits: SL.SessionLimits | None = None):
         self.ledger, self.broker, self.clock = ledger, broker, clock
         # Injected session controls (kill switch, paper-only account checks): a callable returning blocking reasons.

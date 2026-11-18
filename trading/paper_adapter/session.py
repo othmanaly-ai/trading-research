@@ -23,8 +23,10 @@ Each write is classified from its own order (entry, exit, protective stop, cance
 - Halted, finished or restarted sessions with anything open keep observing (read-only) until broker and ledger agree
   nothing is open or the owner stops it; the report says which.
 
-UNAPPROVED SETTINGS STAY BLANK: `APPROVED_SETTINGS`, the policy `APPROVED` and `APPROVED_SESSION_LIMITS` hold no values,
-so every write is refused today. Recording values is a separate owner decision (approval-sheet item 17).
+OWNER SETTINGS (approval-sheet item 17): `APPROVED_SETTINGS`, the policy `APPROVED` and `APPROVED_SESSION_LIMITS` hold
+the owner's recorded choices (docs/PAPER_TEST_DECISION_SHEET.md). They permit nothing by themselves: every write still
+needs the written authorization (whose values must equal them), Milestone 1 acceptance, the dry-run exclusion and the
+order-submission flags. `session_date` is not a setting here; it lives only in the owner's authorization.
 
 Observation never stops: polling and reconciliation are GET-only and are never gated, so a refused write, an expired
 window, the kill switch or an exhausted budget never hides outstanding exposure. The report is COMPLETE only when the
@@ -61,9 +63,8 @@ REPORT_NOTE = ("A completed mechanics session shows only that order handling, ca
 
 @dataclass(frozen=True)
 class TestSettings:
-    """Owner choices for the scripted session that are not policy or session-limit fields. All UNSET.
-    The owner's recorded choices (docs/PAPER_TEST_DECISION_SHEET.md) are NOT entered here: recording them in code is
-    approval-sheet item 17, an owner step."""
+    """Owner choices for the scripted session that are not policy or session-limit fields (default: all UNSET).
+    APPROVED_SETTINGS below holds the owner's recorded choices (approval-sheet item 17)."""
     symbol: str | None = None
     limit_price_bound_pct: float | None = None     # how far through the quote a marketable limit may be priced
     resting_offset_pct: float | None = None        # how far below the quote the deliberately unfillable buy rests
@@ -77,8 +78,17 @@ class TestSettings:
         return [f.name for f in fields(self) if f.name != "label" and getattr(self, f.name) is None]
 
 
-APPROVED_SETTINGS = TestSettings()                  # nothing approved
-APPROVED_SESSION_LIMITS = SL.UNSET_LIMITS           # nothing approved
+# Owner choices recorded in docs/PAPER_TEST_DECISION_SHEET.md (item 17).
+APPROVED_SETTINGS = TestSettings(
+    symbol="SPY",                     # group 1, 2026-11-12
+    limit_price_bound_pct=0.10,       # script parameters, 2026-11-12: buy limit = ask x 1.001, exit = bid x 0.999
+    resting_offset_pct=5.0,           # script parameters, 2026-11-12: the first buy rests about 5% below the bid
+    stop_distance_pct=1.0,            # group 3, 2026-11-12: 1% below the average fill price
+    fill_wait_seconds=10.0,           # script parameters, 2026-11-12
+    entry_cutoff_et="11:15",          # group 5, 2026-11-12: no new entry from 11:15 ET; cleanup until 11:30
+    max_quote_age_seconds=5.0,        # recorded 2026-11-13 02:46:17 UTC (owner confirmation; see the sheet)
+    label="APPROVED (owner, recorded 2026-11-12/13; item 17)")
+APPROVED_SESSION_LIMITS = SL.APPROVED_LIMITS
 
 
 class WriteRefused(Exception):

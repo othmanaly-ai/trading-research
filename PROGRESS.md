@@ -1264,6 +1264,27 @@ still not in code (item 17), and no written authorization exists (S6).
   the stages; the production API already serves them, because the server started at 19:56 ET runs the working-tree code.
 - **Records read from production's API (read-only):** 2026-11-17 dry run INCOMPLETE (late start 09:34:04 ET, no final
   pre-open check, 4 of 385 decision minutes missing); acceptance streak 0 of 5; runner fingerprint `6cc6999855edd4f1`.
+  The owner's authoritative `acceptance` run (normal PowerShell) confirmed: 11-16 and 11-17 INCOMPLETE, streak 0 of 5,
+  not accepted, both on `6cc6999855edd4f1`. Committed as `f608ff2` (local, not pushed).
+
+## 2026-11-17: owner settings recorded in code (approval-sheet item 17; no order authorized)
+
+- **Owner approval (2026-11-17):** "apply the reviewed item-17 patch … using exactly the values in your table. This
+  approves recording and enforcing those paper-test settings only. It does not authorize any broker orders."
+- **What changed:** `policy.APPROVED` (A1-A6: 11 fields), `session_limits.APPROVED_LIMITS` (S1: 6 values) and
+  `paper_adapter/session.py` `APPROVED_SETTINGS` (7 runner settings) now hold the owner's recorded choices from
+  `docs/PAPER_TEST_DECISION_SHEET.md` (groups 1-5, script parameters 2026-11-12, quote age recorded 2026-11-13 02:46:17
+  UTC). Each value carries its source in a code comment. The applied diff was compared with the reviewed patch
+  (sha256 `55471f56…`): identical apart from git index lines.
+- **Still fail-closed elsewhere:** simulations that pass no policy use the new `policy.UNSET`; the dashboard shows EX10
+  and EX11 as "tested offline only", never verified.
+- **Still unset / not authorized:** test date (S5), window, expiry and the written authorization (S6); order submission
+  disabled (`ORDER_SUBMISSION_ENABLED` not set); no authorization file exists. Frozen dry-run files unchanged;
+  fingerprint `6cc6999855edd4f1` (the dry run does not read these values).
+- **Enforcement tests:** `tests/test_item17_settings.py` (15): the code holds exactly the recorded values; with no
+  authorization, every write is refused with or without the order flags; with the flags set, an expired, wrong-day,
+  outside-window or mismatched authorization (stop distance, quote age, entry cutoff, symbol, test-loss limit) sends
+  nothing; the simulated script with the recorded values places the stop at 99.00 for a fill at 100.01.
 
 ## Missing (written 2026-11-03)
 

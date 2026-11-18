@@ -64,8 +64,9 @@ allows; its safety controls C1-C12 still apply.
 | Maximum quote age | `____` s (broker clock) | — | session runner `max_quote_age_seconds`, bound to the authorization |
 
 The owner's chosen values for every blank are recorded, with dates and provenance, in
-`docs/PAPER_TEST_DECISION_SHEET.md` ("Owner choices recorded so far"). They are not active settings: entering them in
-code is approval-sheet item 17.
+`docs/PAPER_TEST_DECISION_SHEET.md` ("Owner choices recorded so far"). Since 2026-11-17 they are the code's settings
+(approval-sheet item 17). They authorize nothing: the test date, window, expiry and the written authorization (S6)
+are still unset, and the authorization's values must equal these settings or every write is refused.
 
 **Rules that do not need a value:**
 - Every blank left empty **blocks** the action it governs. The software never fills in a default.

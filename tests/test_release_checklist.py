@@ -40,8 +40,8 @@ def test_record_based_statuses_follow_the_records():
     approved = json.loads((ROOT / "config" / "approved_strategies.json").read_text(encoding="utf-8")).get("approved") or []
     assert (items["ST1"]["status"] == "MISSING") == (not approved)
     assert R.collect()["strategy"] == ("NO APPROVED ACTIVE STRATEGY" if not approved else items["ST1"]["scope"])
-    assert items["EX10"]["status"] == "OWNER_DECISION" and "UNSET" in items["EX10"]["scope"]      # all policies unset
-    assert items["EX11"]["status"] == "OWNER_DECISION"                                             # all limits unset
+    assert items["EX10"]["status"] == "TESTED_OFFLINE" and "permit nothing" in items["EX10"]["scope"]   # item 17 recorded
+    assert items["EX11"]["status"] == "TESTED_OFFLINE" and "permit nothing" in items["EX11"]["scope"]
     # a file that exists is never a verified authorization (the dashboard cannot validate it)
     assert items["AU2"]["status"] == "OWNER_DECISION"
     assert items["OP1"]["status"] in ("VERIFIED", "IMPLEMENTED_UNVERIFIED")

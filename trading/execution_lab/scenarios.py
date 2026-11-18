@@ -20,7 +20,7 @@ from trading.execution_lab.lab import Clock, Lab, LabConfig, stop_report
 from dataclasses import replace
 
 from trading.execution_lab.intents import IntentSource
-from trading.execution_lab.policy import APPROVED, LAB_TEST_POLICY
+from trading.execution_lab.policy import LAB_TEST_POLICY, UNSET
 
 T0 = datetime(2030, 6, 3, 14, 5, tzinfo=timezone.utc)      # SYNTHETIC: 10:05 ET on a synthetic session date
 SYM, PX, STOP = "SYN", 100.00, 0.50
@@ -309,7 +309,7 @@ def s14_stop_after_fill(x):
 
 
 def s15_missing_policy(x):
-    lab, b, c = _new(policy=APPROVED)
+    lab, b, c = _new(policy=UNSET)
     r = lab.request_entry(SYM, 10, PX, STOP)
     _expect(x, "no approved execution policy: entry BLOCKED with each unset field named, nothing sent",
             not r["submitted"] and sum(s.startswith("POLICY UNSET") for s in r["reasons"]) == 8 and not b.submit_calls, r["reasons"])

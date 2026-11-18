@@ -5,7 +5,10 @@ Rules:
   is unset). It never silently picks a default.
 - Risk-reducing operations (cancel, reconcile, emergency stop) always proceed; any follow-up that depends on an unset
   policy (escalation timing, what to do with remaining exposure) is reported as "UNSET: owner decision".
-- APPROVED is empty: no approval file exists. LAB_TEST_POLICY holds SYNTHETIC values used only inside the offline
+- APPROVED holds the owner's recorded paper-test choices (approval-sheet item 17; sources cited field by field below).
+  It permits nothing by itself: a paper write also needs the written authorization (S6), Milestone 1 acceptance and
+  the order-submission flags. UNSET has every field None: the default for simulations that pass no policy.
+- LAB_TEST_POLICY holds SYNTHETIC values used only inside the offline
   simulation so its scenarios can run; it is labelled everywhere it is used and is not a proposal.
 """
 
@@ -77,7 +80,21 @@ class ExecutionPolicy:
                 for f in fields(self) if f.name in DECISIONS]
 
 
-APPROVED = ExecutionPolicy(label="APPROVED")    # nothing approved: every field None
+UNSET = ExecutionPolicy()                       # nothing approved: every field None (fail closed)
+
+# Owner choices recorded in docs/PAPER_TEST_DECISION_SHEET.md ("Owner choices recorded so far"); item 17.
+APPROVED = ExecutionPolicy(
+    order_type="limit", time_in_force="day",              # group 3, 2026-11-12: entries and exits limit/day, stop stop/day
+    protection_method="stop_after_fill",                  # group 3, 2026-11-12
+    max_unprotected_seconds=60,                           # group 3: escalation threshold, not a maximum duration
+    unprotected_exceeded_action="block_and_alert",        # group 3
+    unknown_escalation_seconds=120,                       # group 3
+    cancel_confirm_timeout_seconds=60,                    # group 3
+    emergency_exposure_action="leave_for_owner",          # group 3: keeps any existing protective stop
+    max_orders_per_session=2,                             # group 4, 2026-11-12 (entry attempts; refused ones count)
+    max_shares_per_order=1,                               # group 1, 2026-11-12 ("Accept group 1")
+    max_notional_per_order=1_000.0,                       # group 1
+    label="APPROVED (owner, recorded 2026-11-12; item 17)")
 
 LAB_TEST_POLICY = ExecutionPolicy(
     order_type="limit", time_in_force="day", protection_method="stop_after_fill", max_unprotected_seconds=30,

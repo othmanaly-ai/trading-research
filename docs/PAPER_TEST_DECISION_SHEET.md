@@ -4,6 +4,8 @@
 written choices are recorded separately under "Owner choices recorded so far" with their original dates; none is in
 code, policy or an authorization yet (item 17, S6).*
 
+*Item 17 recorded 2026-11-17 (owner approval of the reviewed patch): these values are now the code's settings (`trading/execution_lab/policy.py` `APPROVED`, `trading/execution_lab/session_limits.py` `APPROVED_LIMITS`, `trading/paper_adapter/session.py` `APPROVED_SETTINGS`). They authorize no order: the test date, window, expiry and written authorization (S6) stay unset, and order submission stays disabled.*
+
 **Updated 2026-11-12.** This replaces the 2026-11-11 version, which is kept in git history. It is the **one** place to
 write your choices for the supervised paper test. Every value is blank (`____`). Claude never fills in or approves a
 value.
@@ -31,6 +33,8 @@ value.
 Everything below is a **new decision**.
 
 ## Owner choices recorded so far (written choices only; NOT in code, policy or any authorization)
+
+*Item 17 recorded 2026-11-17 (owner approval of the reviewed patch): these values are now the code's settings (`trading/execution_lab/policy.py` `APPROVED`, `trading/execution_lab/session_limits.py` `APPROVED_LIMITS`, `trading/paper_adapter/session.py` `APPROVED_SETTINGS`). They authorize no order: the test date, window, expiry and written authorization (S6) stay unset, and order submission stays disabled.*
 
 These are the owner's answers, one group at a time. They become active only through a separate owner-approved change
 that records them in the policy and session limits (approval-sheet item 17), and they permit nothing on their own.
@@ -200,7 +204,7 @@ Still unresolved: `session_date` (after Milestone 1 acceptance).
 ### Status of the four blocking issues (2026-11-16; the owner choices above are unchanged)
 
 Each is now **implemented and tested OFFLINE** (synthetic fixtures, simulated paper API, `tests/test_paper_controls_completion.py`).
-None is **tested against the paper broker**, and none is **authorized**: the values above are still not in code (item 17)
+None is **tested against the paper broker**, and none is **authorized**: the values above are still not in code (item 17; *recorded in code 2026-11-17, see the note at the top*)
 and no written authorization exists (S6).
 
 | Blocking issue | What the code now does |

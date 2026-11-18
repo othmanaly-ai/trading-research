@@ -80,6 +80,13 @@ class SessionLimits:
 
 UNSET_LIMITS = SessionLimits()    # nothing approved: every field None
 
+# Owner choices recorded in docs/PAPER_TEST_DECISION_SHEET.md (item 17). Permits nothing by itself.
+APPROVED_LIMITS = SessionLimits(
+    max_position_shares=1, max_open_orders=1, max_gross_notional=1_000.0,   # group 1, 2026-11-12
+    test_loss_limit=5.0,                       # group 2, 2026-11-12: a trigger, not a guaranteed maximum loss
+    max_cleanup_orders=3, max_cancel_requests=3,                             # group 4, 2026-11-12
+    label="APPROVED (owner, recorded 2026-11-12; item 17)")
+
 
 def describe_missing(names: list[str]) -> list[str]:
     return [f"SESSION LIMIT UNSET: {n} ({MEANING[n]}; owner decision {DECISION})" for n in names]

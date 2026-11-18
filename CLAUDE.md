@@ -149,8 +149,10 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
 - Paper-order transport and supervised runner (`trading/paper_adapter/transport.py`, `session.py`, `__main__.py`): built
   and tested OFFLINE only (owner items 15-16, 2026-11-12). Never run `run` or `observe`, never write
   `config/paper_order_test_authorization.json`, and never record owner settings; those are the owner's. `check` is offline.
-- Session limits (`trading/execution_lab/session_limits.py`) are UNSET until the owner fills
-  `docs/PAPER_MECHANICS_SESSION_PLAN.md` section 2; unset blocks entries. Never choose those values.
+- Owner settings (approval-sheet item 17): recorded in code on 2026-11-17 with the owner's approval of the reviewed
+  values (`policy.APPROVED`, `session_limits.APPROVED_LIMITS`, `paper_adapter/session.py` `APPROVED_SETTINGS`). Never
+  change them without a new owner decision. They authorize nothing: the test date, window, expiry and authorization
+  file stay the owner's, and simulations that pass no policy use `policy.UNSET`.
 
 ## Research candidates (not experiments)
 

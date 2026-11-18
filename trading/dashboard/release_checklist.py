@@ -64,15 +64,14 @@ def _x(iid, req, evidence, tests, scope=OFF, note=""):
 def _authorized_stage() -> str:
     """Whether the paper-test controls are AUTHORIZED, from the records. Never YES because a file exists."""
     from trading.execution_lab.policy import APPROVED
-    from trading.execution_lab.session_limits import UNSET_LIMITS
+    from trading.execution_lab.session_limits import APPROVED_LIMITS
     unset = [r for r in APPROVED.table() if r["status"] == "UNSET"]
     why = []
     if unset:
         why.append(f"{len(unset)} of {len(APPROVED.table())} execution-policy fields UNSET (A1-A6)")
-    if UNSET_LIMITS.missing():
-        why.append(f"{len(UNSET_LIMITS.missing())} session-limit values UNSET (S1)")
-    why.append("the runner's settings (stop distance, entry cutoff, maximum quote age, script parameters) are recorded "
-               "in docs/PAPER_TEST_DECISION_SHEET.md only, not in code (approval-sheet item 17)")
+    if APPROVED_LIMITS.missing():
+        why.append(f"{len(APPROVED_LIMITS.missing())} session-limit values UNSET (S1)")
+    why.append("no test date chosen (S5; it lives only in the written authorization)")
     why.append("no written authorization validated (S6; the dashboard cannot validate it: run "
                "the paper session's offline `check` command in normal PowerShell; docs/PAPER_MECHANICS_SESSION_PLAN.md)")
     return "NO: " + "; ".join(why)
@@ -201,7 +200,7 @@ def _dynamic() -> list[dict]:
     from trading.dashboard import execution_readiness as R
     from trading.execution_lab.intents import approved_strategies
     from trading.execution_lab.policy import APPROVED
-    from trading.execution_lab.session_limits import UNSET_LIMITS
+    from trading.execution_lab.session_limits import APPROVED_LIMITS
     rd = {i["id"]: i for i in R.collect()["items"]}
     out = []
     dr = rd.get("dry_run", {})
@@ -221,15 +220,19 @@ def _dynamic() -> list[dict]:
                   None if acc.get("status") == "MET" else "S2"))
     unset = [r for r in APPROVED.table() if r["status"] == "UNSET"]
     out.append(_i("execution", "EX10", "Execution-policy values (order type, time in force, protection, unknown and cancel "
-                  "escalation, emergency exposure action)", "OWNER_DECISION" if unset else "VERIFIED",
+                  "escalation, emergency exposure action)", "OWNER_DECISION" if unset else "TESTED_OFFLINE",
                   ["docs/EXECUTION_POLICY_DECISIONS.md", "docs/PAPER_TEST_DECISION_SHEET.md", "trading/execution_lab/policy.py"],
-                  f"{len(unset)} of {len(APPROVED.table())} fields UNSET; each unset field blocks the action it governs",
+                  (f"{len(unset)} of {len(APPROVED.table())} fields UNSET; each unset field blocks the action it governs"
+                   if unset else f"all {len(APPROVED.table())} fields recorded in code ({APPROVED.label}); they permit "
+                   "nothing without the written authorization"),
                   "A1-A6" if unset else None))
-    lim_unset = UNSET_LIMITS.missing()
+    lim_unset = APPROVED_LIMITS.missing()
     out.append(_i("execution", "EX11", "Session-limit values for the paper test (position, open orders, exposure, test loss, "
-                  "reserved cleanup orders and cancels)", "OWNER_DECISION", ["docs/PAPER_TEST_DECISION_SHEET.md",
-                                                                 "trading/execution_lab/session_limits.py"],
-                  f"{len(lim_unset)} of {len(lim_unset)} values UNSET (blank in the plan); unset blocks every entry", "S1"))
+                  "reserved cleanup orders and cancels)", "OWNER_DECISION" if lim_unset else "TESTED_OFFLINE",
+                  ["docs/PAPER_TEST_DECISION_SHEET.md", "trading/execution_lab/session_limits.py"],
+                  (f"{len(lim_unset)} values UNSET; unset blocks every entry" if lim_unset else
+                   f"all values recorded in code ({APPROVED_LIMITS.label}); they permit nothing without the written "
+                   "authorization"), "S1" if lim_unset else None))
     auth = rd.get("authorization", {})
     # Never VERIFIED here: a file that exists is not a valid authorization, and the dashboard cannot validate it.
     out.append(_i("authorization", "AU2", "Written authorization for the supervised paper-order test",

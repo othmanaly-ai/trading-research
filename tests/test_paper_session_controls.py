@@ -13,7 +13,7 @@ from trading.execution_lab import intended_account
 from trading.execution_lab import ledger as L
 from trading.execution_lab.fake_broker import FakeBroker
 from trading.execution_lab.lab import Clock, Lab, LabConfig
-from trading.execution_lab.policy import APPROVED, LAB_TEST_POLICY
+from trading.execution_lab.policy import LAB_TEST_POLICY, UNSET
 from trading.paper_adapter import controls as C
 from trading.paper_adapter import drills
 from trading.paper_adapter.alpaca_orders import AlpacaPaperOrderAdapter
@@ -178,14 +178,16 @@ def test_preflight_passes_only_when_every_check_passes():
 
 
 def test_preflight_defaults_refuse_today():
-    """With the real defaults (real guard, the all-unset approved policy, no owner account file) it must refuse."""
+    """With the real defaults (real guard, the recorded item-17 values, no owner account file) it must refuse."""
     tr = SimulatedPaperTransport(FakeBroker())
     pf = C.session_preflight(tr, intended=(None, "NOT CONFIRMED"), kill_reader=Switch(), acceptance=lambda: (False, "1 of 5"))
     failed = {i["check"] for i in pf["items"] if not i["ok"]}
     assert pf["ok"] is False
     assert {"intended account confirmed by the owner", "Milestone 1 dry run accepted (five consecutive PASS sessions)",
-            "execution policy approved for entries", "write permission for this process",
-            "session limits set by the owner (position, open orders, exposure, test loss, reserved cleanup capacity)"} <= failed
+            "write permission for this process"} <= failed
+    # item 17: the recorded values satisfy these two checks; they still permit nothing on their own
+    assert "execution policy approved for entries" not in failed
+    assert "session limits set by the owner (position, open orders, exposure, test loss, reserved cleanup capacity)" not in failed
 
 
 @pytest.mark.parametrize("mutate, check", [
@@ -268,7 +270,7 @@ def test_manual_position_is_a_discrepancy_not_absorbed():
 
 
 def test_exit_needs_policy_and_a_ledger_position():
-    lab, a, tr, b, _ = setup(policy=APPROVED)
+    lab, a, tr, b, _ = setup(policy=UNSET)
     r = lab.exit_position("SYN", 1, 100.0)
     assert r["submitted"] is False and any("POLICY UNSET" in x for x in r["reasons"])
     lab2, a2, tr2, b2, _ = setup()

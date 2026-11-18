@@ -64,8 +64,8 @@ stage YES.
 | EX18 | **Dry-run exclusion** before every paper write | Tested offline only | **2026-11-16**; runner process, run record, decisions or report for the date refuse the write; unreadable or ambiguous evidence refuses too; outside the frozen operations code |
 | EX19 | **Quote validation**: newest quote, complete, bid below ask, not future-dated, at most 5 s old (your setting) on the broker clock, rechecked just before each priced write | Tested offline only | **2026-11-16**; IEX quote only (one exchange); paper-simulator fills against it unverified |
 | EX20 | Halted, expired or restarted sessions keep read-only observation until flat is verified or you stop it | Tested offline only | **2026-11-16**; the report says why observation ended; nothing is sent after expiry |
-| EX10 | Execution-policy values | **Awaiting owner decisions A1-A6** | 11 of 11 fields UNSET; each blocks what it governs |
-| EX11 | Session-limit values for the paper test | **Awaiting owner decision S1** | 6 of 6 UNSET; blank in the plan |
+| EX10 | Execution-policy values | Tested offline only | **2026-11-17 (item 17):** all 11 recorded in code from the owner's 2026-11-12 choices; enforced in offline tests (`tests/test_item17_settings.py`); they permit nothing without the written authorization (S6) |
+| EX11 | Session-limit values for the paper test | Tested offline only | **2026-11-17 (item 17):** all 6 recorded in code (groups 1, 2, 4); enforced in offline tests; permit nothing without S6 |
 | EX12 | Paper-only network transport | Tested offline only | built 2026-11-12 (owner items 15-16); never connected (`tests/test_paper_transport.py`) |
 | EX13 | Supervised session runner | Tested offline only | never run; every write refused until the owner's settings and authorization exist (`tests/test_paper_session.py`) |
 | EX14 | Broker behaviours confirmed at the paper broker | Missing | only the supervised paper test can establish them |

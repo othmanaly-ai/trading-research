@@ -78,7 +78,7 @@ def session_preflight(transport, intended=None, kill_reader=None, acceptance=Non
 
     intended: (ref, evidence) from intended_account.load(); acceptance: () -> (accepted, evidence);
     policy: an ExecutionPolicy (default: the APPROVED one, all unset); guard: the write guard (default: the real one);
-    limits: SessionLimits (default: UNSET_LIMITS, all unset, which fails this check).
+    limits: SessionLimits (default: APPROVED_LIMITS, the owner's recorded values, item 17).
     """
     from trading.execution_lab.policy import APPROVED, describe_missing
     ref, ref_ev = intended if intended is not None else intended_account.load()
@@ -123,7 +123,7 @@ def session_preflight(transport, intended=None, kill_reader=None, acceptance=Non
         acc_ev)
     pol = policy or APPROVED
     add("execution policy approved for entries", describe_missing(pol.missing("entry")), pol.label)
-    lim = limits or SL.UNSET_LIMITS
+    lim = limits or SL.APPROVED_LIMITS
     add("session limits set by the owner (position, open orders, exposure, test loss, reserved cleanup capacity)",
         SL.describe_missing(lim.missing()) + [f"SESSION LIMIT INVALID: {x}" for x in lim.invalid()], lim.label)
     try:

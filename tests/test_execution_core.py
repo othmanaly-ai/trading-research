@@ -10,7 +10,7 @@ from trading.execution_lab import scenarios as S
 from trading.execution_lab.fake_broker import FakeBroker
 from trading.execution_lab.intents import IntentSource, source_refusal
 from trading.execution_lab.lab import Clock, Lab, LabConfig
-from trading.execution_lab.policy import APPROVED, LAB_TEST_POLICY, REQUIRED_FOR
+from trading.execution_lab.policy import APPROVED, LAB_TEST_POLICY, REQUIRED_FOR, UNSET
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +27,8 @@ def lab(policy=LAB_TEST_POLICY):
 
 
 def test_nothing_is_approved_and_every_entry_field_blocks_when_unset():
-    assert all(getattr(APPROVED, f) is None for f in REQUIRED_FOR["entry"])
+    assert all(getattr(UNSET, f) is None for f in REQUIRED_FOR["entry"])
+    assert not APPROVED.missing("entry") and not APPROVED.invalid()                 # item 17: recorded owner choices
     for f in REQUIRED_FOR["entry"]:
         x = lab(replace(LAB_TEST_POLICY, **{f: None}))
         r = x.request_entry("SYN", 10, 100.0, 0.5)

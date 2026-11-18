@@ -153,7 +153,7 @@ def test_stop_setting_is_bound_to_the_written_authorization(tmp_path, writes_ena
 def test_unset_new_settings_block_every_write():
     blank = S.TestSettings()
     assert {"stop_distance_pct", "entry_cutoff_et", "max_quote_age_seconds"} <= set(blank.missing())
-    assert S.APPROVED_SETTINGS.entry_cutoff_et is None and S.APPROVED_SETTINGS.max_quote_age_seconds is None
+    assert S.APPROVED_SETTINGS.entry_cutoff_et == "11:15" and S.APPROVED_SETTINGS.max_quote_age_seconds == 5.0
 
 
 # =============================================================== 2. entry cutoff 11:15 ET, cleanup until 11:30 ET

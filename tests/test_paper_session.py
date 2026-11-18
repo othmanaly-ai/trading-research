@@ -152,12 +152,11 @@ def test_unapproved_defaults_block_every_write_and_nothing_is_sent(tmp_path, mon
                                  acceptance_reader=lambda: (True, "synthetic"), auth_path=tmp_path / "none.json",
                                  plan_path=tmp_path / "none.md")
     reasons = " | ".join(s.write_reasons())
-    for must in ("ORDER GUARD REFUSED", "NO WRITTEN AUTHORIZATION", "POLICY UNSET", "SESSION LIMIT UNSET",
-                 "TEST SETTING UNSET"):
+    for must in ("ORDER GUARD REFUSED", "NO WRITTEN AUTHORIZATION"):          # item 17: values recorded, still refused
         assert must in reasons, must
     rep = s.run()
     assert rep["status"].startswith("NOT STARTED") and writes(tr) == []
-    assert S.APPROVED_SETTINGS.missing() and S.APPROVED_SESSION_LIMITS.missing()      # still blank in the code
+    assert not S.APPROVED_SETTINGS.missing() and not S.APPROVED_SESSION_LIMITS.missing()   # item 17 recorded
 
 
 # ---------------------------------------------------------------- the full scripted session (simulated)

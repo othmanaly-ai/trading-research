@@ -46,7 +46,8 @@ def collect() -> dict:
     unset = [r for r in APPROVED.table() if r["status"] == "UNSET"]
     items.append({"id": "policy", "item": "Approved execution policies (decisions A1-A6)",
                   "status": "NOT MET" if unset else "MET",
-                  "evidence": f"{len(unset)} of {len(APPROVED.table())} fields UNSET; no approval file exists"})
+                  "evidence": (f"{len(unset)} of {len(APPROVED.table())} fields UNSET" if unset else
+                               f"all {len(APPROVED.table())} fields recorded in code ({APPROVED.label})")})
     from trading.execution_lab.intended_account import load as load_intended
     ref, ref_ev = load_intended(INTENDED_ACCOUNT)
     items.append({"id": "account", "item": "Verified intended paper-account identity",
