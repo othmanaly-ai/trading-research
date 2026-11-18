@@ -50,6 +50,35 @@ keep the computer on mains power and awake, until about 16:45 ET.
 **After the session:** `.\.venv\Scripts\python.exe -m trading.operations acceptance`, or the city's
 **Operations** and **Market monitor** views.
 
+### Morning checklist: start around 08:30 ET (written 2026-11-16, after two late starts)
+
+Same command as above; nothing is installed or scheduled, and the start-up behaviour is unchanged. The times leave
+margin before the 08:45 ET pre-open check and the 09:25 ET on-time limit (a start at or after 09:25 is a late start and
+the session is INCOMPLETE, which resets the acceptance streak).
+
+| ET | Step |
+|---|---|
+| by 08:25 | Turn the PC on and log in. Plug it into mains power. |
+| 08:25 | In File Explorer, check that the `TradingProject` folder shows OneDrive's **solid green tick** ("Always keep on this device"). An online-only `.venv` made Python fail to start on 2026-11-15 ("The process cannot access the file because it is being used by another process"). If it is not solid green, right-click the folder → **Always keep on this device**, and wait until it is. |
+| 08:28 | Open **Windows PowerShell from the Start menu**. Never a terminal inside the Claude app (it reads an app-private copy of the dry-run records). |
+| 08:28 | `Set-Location "C:\Users\othma\OneDrive\Documents\TradingProject"` |
+| 08:29 | `.\.venv\Scripts\python.exe -m trading.startup --check-only` reads only and starts nothing: it shows what is already running and what is missing. |
+| **08:30** | `.\.venv\Scripts\python.exe -m trading.startup`. Expect **READY**. It reuses anything already healthy and opens its own windows for the city server (which starts the monitoring worker) and the dry-run runner. |
+| 08:30-16:45 | Leave every window it opened running. Keep the PC awake. Do not close a window, sleep or shut down before about 16:45 ET. |
+| after 16:20 | `.\.venv\Scripts\python.exe -m trading.operations acceptance` for the authoritative streak. |
+
+**If it ends NOT READY:**
+- Read the listed reasons and fix only what is listed.
+- Run the same command again: it never starts a second copy of something healthy.
+- A stalled runner is never killed for you: close its own window (Ctrl+C), then run the command again.
+- If 09:25 ET passes before READY, the day will be INCOMPLETE. Still finish the start-up: the session's records and the
+  monitoring data are still worth having.
+
+**Why this matters now:** 2026-11-12 was a late start (INCOMPLETE), and on 2026-11-16 nothing was running at 11:34 ET
+(that day's classification is in its report, not assumed here). Acceptance needs five
+consecutive PASS sessions. An unattended start remains a separate owner decision (O1, "Persistent background
+operation" below); nothing here installs one.
+
 ### When something looks wrong: where the evidence is
 
 | Question | Where to look |

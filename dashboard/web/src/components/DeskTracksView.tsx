@@ -8,6 +8,7 @@ import { etTime } from "./Overview";
 const STATUS_COLOR: Record<string, string> = {
   SUCCEEDED: "#14b8a6", MET: "#14b8a6", VERIFIED: "#14b8a6", IDLE: "#64748b", STALE: "#f97316", UNKNOWN: "#a855f7",
   FAILED: "#ef4444", MISSING: "#ef4444", "NOT MET": "#eab308", IMPLEMENTED_UNVERIFIED: "#eab308", OWNER_DECISION: "#a855f7",
+  TESTED_OFFLINE: "#38bdf8",
 };
 const LANE_COLOR: Record<string, string> = {
   monitoring: "#22d3ee", operations: "#818cf8", "dry run": "#4ade80", "historical research": "#e879f9",

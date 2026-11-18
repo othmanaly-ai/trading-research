@@ -8,8 +8,17 @@ section 11). This module never creates or edits it. It does not exist today, so 
 - `plan_sha256` differs from the plan file's current SHA-256 (the plan changed after approval);
 - `account_ref` is not the owner-confirmed intended account, or `host` is not the paper host;
 - today (America/New_York) is not `session_date`, the time is outside `window_et`, or `expires_utc` has passed;
-- `authorized_utc` is in the future.
+- `authorized_utc` is in the future;
+- `entry_cutoff_et` is not a time inside the window (after its start, at or before its end).
 Expiry ends the permission to SEND. It cancels nothing at the broker; open orders and positions stay outstanding.
+
+Bound settings (2026-11-16): `stop_distance_pct`, `entry_cutoff_et` and `max_quote_age_seconds` are required fields.
+The session runner refuses every write unless its own settings equal them, so the authorization confirms the effective
+stop distance, entry cutoff and maximum quote age (session.settings_reasons).
+
+`entry_cutoff_reasons()` is checked for ENTRIES only: at or after the cutoff (America/New_York, on the session date,
+converted with that date's time-zone rules) no new entry is sent; cleanup writes (cancels, protective stops, exits)
+remain allowed until the end of the window, within the budgets and before expiry.
 """
 
 from __future__ import annotations
@@ -27,10 +36,12 @@ PLAN = ROOT / "docs" / "PAPER_MECHANICS_SESSION_PLAN.md"
 PAPER_HOST = "https://paper-api.alpaca.markets"
 ET = ZoneInfo("America/New_York")
 TEXT_FIELDS = ("scope", "plan", "plan_sha256", "account_ref", "host", "session_date", "window_et", "symbol",
-               "authorized_by", "authorized_utc", "expires_utc")
+               "authorized_by", "authorized_utc", "expires_utc", "entry_cutoff_et")
 NUMBER_FIELDS = ("max_qty_per_order", "max_position", "max_open_orders", "max_entry_orders", "max_cleanup_orders",
-                 "max_cancels", "max_notional", "test_loss_limit", "max_unprotected_seconds")
+                 "max_cancels", "max_notional", "test_loss_limit", "max_unprotected_seconds", "stop_distance_pct",
+                 "max_quote_age_seconds")
 _WINDOW = re.compile(r"^(\d{2}):(\d{2})-(\d{2}):(\d{2})$")
+_HHMM = re.compile(r"^(\d{2}):(\d{2})$")
 
 
 def plan_sha256(path: Path = PLAN) -> str:
@@ -83,6 +94,42 @@ def window_bounds(auth: dict) -> tuple[datetime, datetime]:
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
 
 
+def et_time_on(day: str, hhmm: str) -> datetime:
+    """HH:MM America/New_York on `day` (YYYY-MM-DD), as UTC, using that date's time-zone rules (EST or EDT)."""
+    m = _HHMM.match(str(hhmm))
+    if not m or not (0 <= int(m[1]) <= 23 and 0 <= int(m[2]) <= 59):
+        raise ValueError(f"{hhmm!r} is not HH:MM")
+    d = datetime.strptime(day, "%Y-%m-%d").date()
+    return datetime.combine(d, time(int(m[1]), int(m[2])), ET).astimezone(timezone.utc)
+
+
+def entry_cutoff_utc(auth: dict) -> datetime:
+    """The entry cutoff as UTC; it must lie inside the window (after its start, at or before its end)."""
+    cut = et_time_on(auth["session_date"], auth["entry_cutoff_et"])
+    start, end = window_bounds(auth)
+    if not start < cut <= end:
+        raise ValueError(f"entry_cutoff_et {auth['entry_cutoff_et']} is not inside the window {auth['window_et']}")
+    return cut
+
+
+def entry_cutoff_reasons(auth: dict | None, now_utc: datetime, settings_cutoff: str | None) -> list[str]:
+    """Reasons a NEW ENTRY may not be sent now because of the entry cutoff (empty = before the cutoff)."""
+    if not settings_cutoff:
+        return ["ENTRY CUTOFF UNSET: new entries blocked (fail closed)"]
+    if not auth:
+        return ["ENTRY CUTOFF UNVERIFIABLE: no valid written authorization"]
+    if auth.get("entry_cutoff_et") != settings_cutoff:
+        return [f"ENTRY CUTOFF MISMATCH: {settings_cutoff} in the settings, {auth.get('entry_cutoff_et')!r} authorized"]
+    try:
+        cut = entry_cutoff_utc(auth)
+    except (ValueError, KeyError) as exc:
+        return [f"ENTRY CUTOFF INVALID: {exc}"]
+    if now_utc >= cut:
+        return [f"ENTRY CUTOFF PASSED: no new entries at or after {auth['entry_cutoff_et']} ET "
+                f"({cut.isoformat(timespec='seconds')}); cleanup writes stay allowed until the window ends"]
+    return []
+
+
 def check(auth: dict, now_utc: datetime, intended_ref: str | None, plan_path: Path = PLAN) -> list[str]:
     """Reasons the authorization does NOT permit a broker write now (empty = it does)."""
     r = []
@@ -100,6 +147,7 @@ def check(auth: dict, now_utc: datetime, intended_ref: str | None, plan_path: Pa
     try:
         start, end = window_bounds(auth)
         expires, issued = _utc(auth["expires_utc"]), _utc(auth["authorized_utc"])
+        entry_cutoff_utc(auth)
     except (ValueError, KeyError) as exc:
         return r + [f"AUTHORIZATION TIMES INVALID: {exc}"]
     if now_utc.astimezone(ET).date().isoformat() != auth["session_date"]:

@@ -11,6 +11,13 @@ submission.
 - Software now enforces the session limits offline (section 9).
 - Nothing was submitted, and no transport exists.
 
+**Updated 2026-11-16 (documentation correction; no new policy choice).**
+- Sections 4, 5 and 8 described a session without a protective stop. They now match the owner's recorded group-3
+  decision (stop after fill, 2026-11-12) and what the runner does.
+- Section 2 lists the three runner settings bound to the authorization (stop distance, entry cutoff, quote age) as
+  blanks.
+- Section 9 lists the controls completed offline on 2026-11-16. Nothing was submitted; nothing is authorized.
+
 This plan supersedes nothing in `docs/PAPER_TEST_PLAN_DRAFT.md`. It is the smallest practical session that plan
 allows; its safety controls C1-C12 still apply.
 
@@ -52,6 +59,13 @@ allows; its safety controls C1-C12 still apply.
 | Limit-price bound for marketable orders | `____` % through the quote | 0.10% | session runner |
 | Resting-order price (step 1) | at least `____` % below the last trade | 5% | session runner |
 | Window | `____`-`____` ET | 10:30-11:30, nothing new after 11:15 | session runner |
+| Protective stop (stop after fill) | `____` % below the average fill price | — | session runner `stop_distance_pct`, bound to the authorization |
+| Entry cutoff | no new entry at or after `____` ET | (see Window) | session runner `entry_cutoff_et`, bound to the authorization |
+| Maximum quote age | `____` s (broker clock) | — | session runner `max_quote_age_seconds`, bound to the authorization |
+
+The owner's chosen values for every blank are recorded, with dates and provenance, in
+`docs/PAPER_TEST_DECISION_SHEET.md` ("Owner choices recorded so far"). They are not active settings: entering them in
+code is approval-sheet item 17.
 
 **Rules that do not need a value:**
 - Every blank left empty **blocks** the action it governs. The software never fills in a default.
@@ -71,14 +85,20 @@ dry-run session). Date: `____` (decision S5).
 
 | Step | Action | Expected and recorded |
 |---|---|---|
-| 0 | Preflight (`session_preflight`), read-only, **10 checks**: paper host; confirmed account; account ACTIVE, unblocked and matching; account flat; market open; kill switch off; Milestone 1 accepted; execution policy approved; **session limits set**; write permission for this one process. | Any failure: stop, nothing sent |
-| 1 | Order 1: buy, resting limit below the market (section 2 bound), `day`. Ledger first, deterministic client order id. | Acknowledgement recorded. An acknowledgement is not a fill. |
+| 0 | Preflight (`session_preflight`), read-only, **12 checks**: paper host; confirmed account; account ACTIVE, unblocked and matching; account flat; market open; kill switch off; Milestone 1 accepted; execution policy approved; **session limits set**; write permission for this one process; **broker clock offset measured** (quote age is measured on the broker's clock); **no dry-run runner or dry-run session for the date** (added 2026-11-16). | Any failure: stop, nothing sent |
+| 1 | Order 1: buy, resting limit below the market (section 2 resting offset below the bid), `limit/day`. Ledger first, deterministic client order id. | Acknowledgement recorded. An acknowledgement is not a fill. |
 | 2 | Look it up by client order id; list open orders. | Visible; lookup delay measured |
 | 3 | Cancel request for order 1 (DELETE). Poll until `canceled`. | A request is not a confirmation; time to confirmation measured |
-| 4 | Order 2: buy, marketable limit within the bound. | Fill via REST activities; execution id recorded once across repeated polls |
-| 5 | Order 3: sell the position, marketable limit within the bound (`exit_position`). | Fill; position 0 |
-| 6 | **Only if order 3 has not filled within `____` s:** cancel it, wait for confirmation, then one contingency exit within the bound against a fresh quote, **if the order budget allows**. | Position 0, or escalation to the owner |
-| 7 | Final reconciliation: orders, fills, position and cash against the broker. Write permission returns to off. | Section 7 |
+| 4 | Order 2: buy, marketable limit within the bound (above the ask), `limit/day`. If not filled within `____` s: cancel request and wait for confirmation. | Fill via REST activities; execution id recorded once across repeated polls |
+| 5 | **Protective stop (stop after fill, owner decision group 3, 2026-11-12):** once order 2 is final, order 3 is a `stop/day` sell for the filled quantity, `____` % below order 2's **average fill price** (rounded down to the cent). Then a cancel request for order 3, confirmed before any exit is sent, so that the stop and the exit can never both be working. If order 3 filled before its cancellation was confirmed, the position was closed by the stop: no exit is sent, and the session goes to step 7. | Stop acknowledged, then cancellation confirmed (or the stop's fill recorded) |
+| 6 | Order 4: sell the position, marketable limit within the bound (below the bid, `exit_position`). **Only if order 4 has not filled within `____` s:** cancel it, wait for confirmation, then one contingency exit within the bound against a fresh quote, **if the cleanup budget allows**. | Position 0, or escalation to the owner |
+| 7 | Final reconciliation: orders, fills, position and cash against the broker. Write permission returns to off. If anything is still open, read-only observation continues until flat is verified or you stop it. | Section 7 |
+
+**What the protective stop does and does not do in this script:** it is placed and then cancelled to test the
+broker's stop handling (placement, acknowledgement, cancellation). It protects the share only while it is working.
+From its confirmed cancellation until the exit fills, the share is held without a stop; the exit order itself is the
+protection then. Every order price comes from a validated quote (section 9), except the stop, which comes from the
+actual fill.
 
 **Not tested at the broker (covered offline instead):**
 - duplicate or out-of-order updates;
@@ -93,8 +113,12 @@ None is deliberately triggered at the broker.
 
 ## 5. Required protection and emergency behaviour
 
-- **Protection:** as written in section 8, no broker-side protective stop (a stop-protected variant is proposed in
-  the decision sheet, not approved).
+- **Protection:** a broker-side **stop after fill** (owner decision group 3, 2026-11-12, recorded in
+  `docs/PAPER_TEST_DECISION_SHEET.md`): a real `stop/day` sell, the owner's percentage below the entry's average fill
+  price, placed in step 5 and cancelled before the exit (section 4). *Corrected 2026-11-16: until then this section
+  said that no protective stop existed, which no longer matched the recorded decision or the runner.*
+  - The stop does **not** guarantee a maximum loss: a stop sell becomes a market order when triggered and can fill
+    below its price.
   - The position and exposure caps (S1) bound the size.
   - The unprotected-time threshold (A3) and the test-loss trigger do **not** bound the duration or the loss. They block
     entries and alert you.
@@ -178,8 +202,11 @@ A session report states which documented behaviours held and lists the measured 
 
 ## 8. Deliberate omissions (smallest scope)
 
-- **No protective stop.** A stop next to the planned exit would trigger the wash-trade rule, an edge case already
-  modelled offline. Broker-side stops (bracket legs, stop after fill) would be a separate, later session.
+- **No stop kept working during the exit.** A stop sell working next to the exit sell could let both fill, so the stop
+  is cancelled, and its cancellation confirmed, before the exit is sent (section 4, step 5). *Corrected 2026-11-16:
+  this item previously read "No protective stop"; the owner chose stop after fill on 2026-11-12, and the runner places
+  it.*
+- **No bracket orders.** Bracket legs (inactive until the entry fully fills) stay modelled offline only.
 - **No slippage claim.** Paper fills test order handling and Alpaca's simulated execution. They cannot establish
   real-world slippage.
 
@@ -197,8 +224,15 @@ A session report states which documented behaviours held and lists the measured 
 | Preflight (10 checks) | built; fails today, as intended |
 | Execution-policy values | **UNSET** (A1-A6) |
 | Paper-only network transport (`trading/paper_adapter/transport.py`) | **built and tested OFFLINE 2026-11-12** (items 15): exact paper host, path allowlist, no redirects or proxies, write gate before every POST/DELETE; never connected |
-| Session runner (`trading/paper_adapter/session.py`, `python -m trading.paper_adapter check\|observe\|run`) | **built and tested OFFLINE 2026-11-12** (item 16): authorization, plan hash, window and expiry, owner settings, account identity and the order guard before every write; kill switch before entries; read-only observation never stops; never run |
+| Session runner (`trading/paper_adapter/session.py`, `python -m trading.paper_adapter check\|observe\|run`) | **built and tested OFFLINE 2026-11-12** (item 16): authorization, plan hash, window and expiry, owner settings, account identity and the order guard before every write; kill switch before entries; never run |
+| **Protective stop below the average fill price** (`lab.protect(..., stop_pct)`) | **implemented and tested OFFLINE 2026-11-16**: the approved percentage below the entry's average fill price from its recorded executions, rounded down to the cent; PARTIALLY_FILLED, CANCEL_PENDING, UNKNOWN or unproven fills refused; the stop distance must equal the authorization's `stop_distance_pct` |
+| **Entry cutoff** (`authorization.entry_cutoff_reasons`) | **implemented and tested OFFLINE 2026-11-16**: no new entry at or after `entry_cutoff_et` (America/New_York on the session date, that date's time-zone rules); cleanup writes continue until the window ends, within budgets and before expiry |
+| **Dry-run exclusion** (`trading/paper_adapter/dryrun_exclusion.py`) | **implemented and tested OFFLINE 2026-11-16**: before EVERY write and in the preflight; a dry-run runner process, run record, decision or report for the date refuses the write; unreadable or ambiguous evidence refuses it; outside the frozen operations code |
+| **Quote validation** (`trading/paper_adapter/quotes.py`) | **implemented and tested OFFLINE 2026-11-16**: the newest quote (latest-quote endpoint); complete; bid below ask; not future-dated; at most `max_quote_age_seconds` old on the broker's clock; checked when priced and again immediately before the order is sent |
+| **Continued observation** (`observe_until_resolved`) | **implemented and tested OFFLINE 2026-11-16**: a halted, finished, expired or restarted session with anything open keeps polling and reconciling (read-only) until broker and ledger agree nothing is open, or you press Ctrl+C; the report says which |
 | Written authorization | **not given** (S6) |
+
+None of the controls above has been exercised against Alpaca's paper API, and none is authorized.
 
 ## 10. Broker behaviours this test itself would establish
 
@@ -222,8 +256,14 @@ You would write `config/paper_order_test_authorization.json` yourself (it does n
  "session_date": "<YYYY-MM-DD>", "window_et": "<start-end>", "symbol": "<instrument>",
  "order_types": ["<type/time in force, e.g. limit/day and, if a protective stop is approved, stop/day>"], "max_qty_per_order": "<n>", "max_position": "<n>", "max_open_orders": "<n>",
  "max_entry_orders": "<n>", "max_cleanup_orders": "<n>", "max_cancels": "<n>", "max_notional": "<dollars>", "test_loss_limit": "<dollars>",
- "max_unprotected_seconds": "<s>", "authorized_by": "<you>", "authorized_utc": "<time>", "expires_utc": "<end of window>"}
+ "max_unprotected_seconds": "<s>", "stop_distance_pct": "<% below the average fill>",
+ "entry_cutoff_et": "<HH:MM, inside the window>", "max_quote_age_seconds": "<s>",
+ "authorized_by": "<you>", "authorized_utc": "<time>", "expires_utc": "<end of window>"}
 ```
+
+**Bound fields (2026-11-16):** `stop_distance_pct`, `entry_cutoff_et` and `max_quote_age_seconds` are required. The
+runner refuses every write unless its own settings equal them, so the file you write confirms the effective protective
+stop distance, entry cutoff and maximum quote age. Your recorded choices (decision sheet) are 1, 11:15 and 5.
 
 **What it permits:**
 - `ORDER_SUBMISSION_ENABLED=true` and `TRADING_MODE=paper` in **one** test process's environment, for that window

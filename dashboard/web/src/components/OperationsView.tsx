@@ -39,7 +39,7 @@ export default function OperationsView() {
       <p className="note">{data.label}</p>
       <table className="artifacts" aria-label="Operating state">
         <tbody>
-          <tr><th>Environment</th><td>{data.environment} (no order code exists)</td></tr>
+          <tr><th>Environment</th><td>{data.environment} (the dry run contains no order code)</td></tr>
           <tr><th>Entry permission</th><td><strong>{ld ? (ld.allowed ? "ALLOWED" : "DENIED") : "no decision recorded today"}</strong>
             {ld && <> at {et(ld.minute_utc)}</>}</td></tr>
           <tr><th>Approved strategy</th><td>{data.approved_strategy}{data.approval_reasons.length ? ` (${data.approval_reasons.join("; ")})` : ""}</td></tr>

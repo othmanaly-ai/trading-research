@@ -29,6 +29,7 @@ import json
 import os
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
+from decimal import ROUND_DOWN, Decimal
 
 from trading.costs import BASE, CostModel
 from trading.execution_lab import ledger as L
@@ -49,6 +50,36 @@ FRACTIONAL_OWNER_ACTION = (
 # Ledger evidence that a submission may have reached the broker (any of these means "not provably unsent").
 SUBMISSION_EVIDENCE = ("submit_requested", "submit_outcome_unknown", "broker_ack", "broker_reject", "fill",
                        "broker_cancelled", "cancel_requested", "cancel_rejected", "reconciliation")
+
+
+def stop_below(avg_fill, stop_pct) -> Decimal:
+    """The protective stop price: stop_pct percent below avg_fill, rounded DOWN to the cent (exact decimal arithmetic)."""
+    raw = Decimal(str(avg_fill)) * (Decimal(1) - Decimal(str(stop_pct)) / Decimal(100))
+    return raw.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+
+
+def stop_from_fill_reasons(o, stop_pct) -> list[str]:
+    """Why a stop cannot be set from this entry's average fill price now (empty = it can). Fail closed: the average and
+    the quantity must be final and fully backed by recorded executions."""
+    if isinstance(stop_pct, bool) or not isinstance(stop_pct, (int, float)) or not 0 < stop_pct < 100:
+        return [f"STOP DISTANCE INVALID: {stop_pct!r} is not a percentage between 0 and 100"]
+    if o.purpose != "entry" or o.side != "buy":
+        return [f"NOT AN ENTRY: {o.order_id} is a {o.side} {o.purpose}; only a filled buy entry is protected"]
+    if o.state in (L.PARTIALLY_FILLED, L.CANCEL_PENDING):
+        return [f"ENTRY STILL WORKING ({o.state}, {Q.text(o.filled_qty)} of {Q.text(o.qty)} filled): its average fill "
+                "price and quantity are not final; protect after it is FILLED or CANCELLED"]
+    if o.state not in (L.FILLED, L.CANCELLED):
+        return [f"ENTRY {o.state}: no final fill to protect"]
+    if o.filled_qty <= 0:
+        return [f"ENTRY {o.state} with nothing filled: nothing to protect"]
+    expected = o.qty if o.state == L.FILLED else o.qty - o.cancelled_qty
+    if o.filled_qty != expected or not o.exec_ids:
+        return [f"FILL RECORDS INCOMPLETE: the broker reports {Q.text(expected)} filled but {Q.text(o.filled_qty)} is backed "
+                "by recorded executions; the average fill price is unknown; no stop is calculated"]
+    stop = stop_below(o.notional / o.filled_qty, stop_pct)
+    if stop <= 0:
+        return [f"STOP PRICE {stop} is not positive"]
+    return []
 
 
 def _crash(point: str) -> None:
@@ -315,11 +346,23 @@ class Lab:
                                "note": "HELD: inactive until the entry is completely filled; not protection"},
                   lc, f"held:{lc}", source="broker")
 
-    def protect(self, entry_cid: str) -> dict:
+    def protect(self, entry_cid: str, stop_pct: float | None = None) -> dict:
         """stop_after_fill: protect the filled quantity of a FINISHED entry with a stop sell. Refused while the entry
-        can still fill (a stop sell next to an open buy is wash-trade rejected) or if the policy is unset."""
+        can still fill (a stop sell next to an open buy is wash-trade rejected) or if the policy is unset.
+
+        stop_pct (the supervised paper session passes the owner's setting): the stop is placed stop_pct percent below
+        the entry's AVERAGE FILL PRICE from its recorded executions, rounded DOWN to the cent (never closer than the
+        approved distance). Supported entry states: FILLED (every share's execution recorded) and CANCELLED after a
+        partial fill (the filled part's executions recorded). PARTIALLY_FILLED, CANCEL_PENDING and UNKNOWN are refused
+        explicitly: the entry can still fill, so its average and quantity are not final. Without stop_pct (offline lab
+        scenarios only) the stop is the intent's reference price minus its recorded stop distance, as before."""
         st = self.state()
         o = st["orders"][entry_cid]
+        if stop_pct is not None:
+            why = stop_from_fill_reasons(o, stop_pct)
+            if why:
+                self._evt("protection_alert", {"symbol": o.symbol, "entry": entry_cid, "reasons": why})
+                return {"submitted": False, "reasons": why}
         miss = self.policy.missing("protect")
         if miss:
             self._evt("protection_alert", {"symbol": o.symbol, "entry": entry_cid, "reasons": describe_missing(miss)})
@@ -340,13 +383,20 @@ class Lab:
             return {"submitted": False, "reasons": why}
         n = len([x for x in st["orders"] if x.startswith(entry_cid + ":stop")]) + 1
         sc = f"{entry_cid}:stop{n}"
-        stop_px = round(o.ref_price - float(next(e["payload"]["stop_distance"] for e in self.ledger.events()
-                                                 if e["kind"] == "intent_created" and e["order_id"] == entry_cid)), 2)
+        if stop_pct is not None:
+            avg = o.notional / o.filled_qty
+            stop_px = float(stop_below(avg, stop_pct))
+            basis = {"stop_basis": "average fill price", "avg_fill_price": Q.text(avg), "stop_pct": stop_pct,
+                     "filled_qty": Q.text(o.filled_qty), "entry_state": o.state, "rounding": "down to the cent"}
+        else:
+            stop_px = round(o.ref_price - float(next(e["payload"]["stop_distance"] for e in self.ledger.events()
+                                                     if e["kind"] == "intent_created" and e["order_id"] == entry_cid)), 2)
+            basis = {"stop_basis": "reference price minus the intent's stop distance (offline lab scenarios)"}
         spec = {"type": "stop", "time_in_force": self.policy.time_in_force, "stop_price": stop_px,
                 "order_class": "simple"}
         self._evt("intent_created", {"symbol": o.symbol, "side": "sell", "qty": need, "ref_price": stop_px,
-                                     "purpose": "protect", "parent": entry_cid, "spec": spec, "client_order_id": sc},
-                  sc, f"intent:{sc}")
+                                     "purpose": "protect", "parent": entry_cid, "spec": spec, "client_order_id": sc,
+                                     **basis}, sc, f"intent:{sc}")
         self._evt("validated", {"check": {"protect": True, "policy": self.policy.label}}, sc, f"validated:{sc}")
         return self._submit(sc, o.symbol, "sell", need, spec)
 

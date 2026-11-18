@@ -239,7 +239,7 @@ def risk_office(inp, now):
     ops = inp.get("operations") or {}
     gate = ops.get("order_gate") or {}
     ks = ops.get("kill_switch") or {}
-    sim = "Tested in simulation (trading/backtest, tests/test_risk.py); connected to an execution path: NO (no order code exists)."
+    sim = "Tested in simulation (trading/backtest, tests/test_risk.py); connected to an execution path: NO (no order path uses this module)."
     common = dict(simulation_only=True, execution_path="none")
     return [
         _task("ro_sizing", "risk", "Position sizing (0.10% risk per trade incl. costs)", "Size simulated positions from the owner baseline",
@@ -255,8 +255,9 @@ def risk_office(inp, now):
               "deterministic software", "trading/safety.py: require_order_submission_allowed", ["environment"],
               "configuration", "DISABLED" if gate.get("enabled") is False else ("UNKNOWN" if not gate else "FAILED"),
               outcome=f"order submission enabled: {gate.get('enabled')}" if gate else "no operations record",
-              blocker="Order submission is not authorized (owner milestone required). No order code exists for it to protect.",
-              upstream=[], downstream=[], simulation_only=False, execution_path="none (gate exists, nothing calls it)"),
+              blocker="Order submission is not authorized (owner milestone required). The supervised paper-order runner (built and "
+                      "tested offline only) calls this gate before every write; it refuses because the flag is not set.",
+              upstream=[], downstream=[], simulation_only=False, execution_path="paper-order runner, offline tests only; never enabled"),
         _task("ro_dry_run_gate", "risk", "Dry-run entry gate", "Record each decision minute; always deny entries in DRY_RUN",
               "deterministic software", "trading/operations/gate.py", ["approved strategies (empty)", "kill switch"],
               "DRY_RUN", "IDLE" if ops else "UNKNOWN", outcome=f"{ops.get('approved_strategy', 'UNKNOWN')}; kill switch "

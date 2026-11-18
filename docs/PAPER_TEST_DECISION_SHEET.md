@@ -1,5 +1,9 @@
 # Supervised paper-order test: fill-in decision sheet (BLANK; nothing approved)
 
+*Note added 2026-11-17: "BLANK" describes the fill-in tables below (sections 1-6), which stay blank. The owner's
+written choices are recorded separately under "Owner choices recorded so far" with their original dates; none is in
+code, policy or an authorization yet (item 17, S6).*
+
 **Updated 2026-11-12.** This replaces the 2026-11-11 version, which is kept in git history. It is the **one** place to
 write your choices for the supervised paper test. Every value is blank (`____`). Claude never fills in or approves a
 value.
@@ -25,6 +29,189 @@ value.
 | Paper and data hosts only; read-only client | `paper-api.alpaca.markets`, `data.alpaca.markets` | Standing project rule. Live trading is technically unavailable. |
 
 Everything below is a **new decision**.
+
+## Owner choices recorded so far (written choices only; NOT in code, policy or any authorization)
+
+These are the owner's answers, one group at a time. They become active only through a separate owner-approved change
+that records them in the policy and session limits (approval-sheet item 17), and they permit nothing on their own.
+
+| Group | Field | Owner's choice | Recorded |
+|---|---|---|---|
+| 1 | `symbol` | SPY | 2026-11-12, owner: "Accept group 1" |
+| 1 | `max_shares_per_order` | 1 | same |
+| 1 | `max_position_shares` | 1 | same |
+| 1 | `max_open_orders` | 1 | same |
+| 1 | `max_notional_per_order` and `max_gross_notional` | $1,000 (the recommended reference) | same |
+| 2 | `test_loss_limit` | **$5**: realized plus unrealized (marked) P&L, including modeled or reported fees, as specified in `trading/execution_lab/session_limits.py` | 2026-11-12, owner: "I approve a $5 test-loss trigger … as specified" |
+
+**Owner's stated understanding for group 2:**
+- $5 is a **trigger, not a guaranteed maximum loss**.
+- It does **not** authorize automatic liquidation.
+- When reached, the software blocks new entries and records an emergency stop. Closing what is held stays with the
+  owner (`leave_for_owner`), so the final loss can exceed $5.
+- A $5 loss is not by itself evidence of an abnormal event: ordinary price moves can reach it.
+
+**Note on the $1,000 cap:**
+- SPY's latest recorded close was **$757.16**: IEX feed, 2026-11-12 15:59 ET, read from the monitor's local records only
+  to check this cap.
+- If one share costs more than $1,000 on the test day, every buy is refused before anything is sent.
+
+### Group 3: protection and emergency handling (owner choices, 2026-11-12)
+
+Owner: "I approve the proposed group 3 settings … I understand these thresholds do not guarantee a maximum loss or
+exposure duration."
+
+| Field | Owner's choice |
+|---|---|
+| `protection_method` | `stop_after_fill`, a **real** stop actually placed |
+| Stop distance | **1% below the fill** (see the status note below: the code does not yet implement "below the fill") *(Superseded 2026-11-16: implemented and tested OFFLINE; see "Status of the four blocking issues".)* |
+| Order types | entries and planned exits `limit/day`; the protective order `stop/day` |
+| `max_unprotected_seconds` / `unprotected_exceeded_action` | 60 s / `block_and_alert`: an escalation threshold, not a maximum duration |
+| `emergency_exposure_action` | `leave_for_owner`, keeping any existing protective stop in place |
+| `unknown_escalation_seconds` | 120 s |
+| `cancel_confirm_timeout_seconds` | 60 s |
+| Reset authority (A7) | the owner only, with a written reason, after a clean reconciliation |
+| Manual activity (A8) | no manual trading in this account during the window, **except documented emergency cleanup** |
+
+**Owner cleanup procedure** (corrected; never assume a cancellation succeeded):
+1. For every order the session lists as working, pending cancellation or uncertain, **confirm its actual status** in
+   Alpaca's paper dashboard: cancelled, filled, partly filled or still working.
+2. **Reconcile:** the outstanding orders and the remaining share quantity, against the session's report.
+3. **Only then decide** whether a manual exit is still needed. Account for anything still working, including the
+   protective stop, so that two sells cannot both fill.
+4. **Record the action;** then run read-only reconciliation (`python -m trading.paper_adapter observe`, normal
+   PowerShell only).
+
+**Actual implementation status of the stop distance (checked 2026-11-12; nothing changed):**
+- **The field exists:** `stop_distance_pct` in the runner's settings (`trading/paper_adapter/session.py`), blank. Blank
+  refuses every write.
+- **The reference price differs from the approved wording.**
+  - The approval says "1% below the fill". The code places the stop 1% below the **buy's limit price**
+    (`session.py` passes `limit × pct` as the stop distance; `lab.py` sets stop = limit price − distance).
+  - With a 0.10% marketable-limit bound, the fill is at most about 0.10% below the limit, so the stop would land about
+    0.90-1.00% below the fill.
+  - **Making it "below the fill" is a small code change that needs its own approval.** It is NOT implemented.
+  - *Superseded 2026-11-16: now implemented and tested OFFLINE (stop from the average fill); see "Status of the four
+    blocking issues" below. This 2026-11-12 check is kept as recorded.*
+- **No cross-check:** it is not part of the authorization file's fields, so the authorization does not confirm it.
+- **Tested offline only** with a synthetic 1% value (the stop order is placed and cancelled). Its price level is not
+  asserted by any test.
+
+**BLOCKING ISSUE (owner, 2026-11-12): the stop price.**
+- **The approved policy:** the stop is **1% below the actual fill price**, not below the entry limit.
+- **Before any activation:**
+  - the calculation must be corrected and tested;
+  - the effective stop setting must be bound to the authorized configuration, so that the authorization file confirms
+    it.
+- **Until then** this blocks activation. Not started. *(Superseded 2026-11-16: implemented and tested OFFLINE; see "Status of the four blocking issues".)*
+
+### Group 4: entry and cleanup budgets (owner choices, 2026-11-12)
+
+Owner: "I approve group 4 … I understand exhaustion can leave a position and working exit unresolved, requiring my
+intervention."
+
+| Field | Owner's choice |
+|---|---|
+| `max_orders_per_session` (entry attempts; refused attempts count) | **2** |
+| `max_cleanup_orders` (protective stop and exits; entries cannot use them) | **3** |
+| `max_cancel_requests` (planned and emergency) | **3** |
+
+**What these budgets mean:**
+- With `stop_after_fill`, each entry reserves 2 cleanup orders and 2 cancels. These budgets allow the planned script
+  plus **one** contingency exit (simulated offline with 1 open order).
+- **On exhaustion:** the software sends nothing more. It lists the remaining position and every working order together
+  and marks the session INCOMPLETE, not finished, flat or safe. Read-only observation continues.
+- The owner then follows the reconciliation-first cleanup procedure in group 3.
+
+### Group 5: test window and supervision (owner choices, 2026-11-12)
+
+| Item | Owner's choice |
+|---|---|
+| `window_et` | **10:30-11:30 America/New_York** |
+| New entries | **none from 11:15 onward** |
+| Cleanup writes (cancels, protective stop, exits) | may continue **until 11:30**, within the remaining budgets |
+| After expiry | **no writes**; read-only observation continues; anything open stays open at Alpaca and is the owner's (reconciliation-first procedure, group 3) |
+| `session_date` | **left unset** until Milestone 1 acceptance is confirmed and the owner chooses a date |
+| `expires_utc` | to be **calculated from that date's America/New_York time-zone rules** (11:30 ET is 16:30 UTC under standard time, 15:30 UTC under daylight time), never assumed |
+| Supervision | the owner is present throughout and starts the session from a normal Windows PowerShell window |
+
+**BLOCKING ISSUE: the 11:15 entry cutoff.**
+- It is approved policy but **not implemented**. Today an entry could still be sent until 11:30.
+- *Superseded 2026-11-16: now implemented and tested OFFLINE; see "Status of the four blocking issues" below.*
+- Ending the whole window earlier is **not** equivalent: it would also end the cleanup time the owner approved.
+- **Before activation:** a separate entry cutoff must be implemented and tested. It blocks new entries from 11:15 ET
+  while cleanup writes stay allowed until 11:30 within budgets, and it must be bound to the authorized configuration.
+
+**BLOCKING ISSUE: dry-run exclusion check.**
+- A supervised paper session must not run while the Milestone 1 dry run is running, or on a day it is scheduled to run.
+- **Why** (stated without assuming it is harmless):
+  - Both use the same paper account. The dry run's broker-verified exposure checks would see the test's orders and
+    position and record the day as failed.
+  - Its records would mix with test activity.
+  - A dry-run session that is meant to observe no exposure would no longer be a valid observation.
+- Further interactions between two concurrent processes on one account have not been analysed. They are not assumed to
+  be safe.
+- **Required before activation** (for later implementation; not started):
+  - **Before every write:** a check that no dry-run runner is alive and that no dry-run session is scheduled or recorded
+    for that date. An unreadable state counts as "running" (fail closed).
+  - **In the preflight:** the result shown, with its evidence.
+- Today the runner only checks that Milestone 1 is accepted. *(Superseded 2026-11-16: implemented and tested OFFLINE; see "Status of the four blocking issues".)*
+
+**BLOCKING ISSUE: quote freshness (found 2026-11-12 while documenting the script parameters).**
+- **What the code does:** the runner's price source (`trading/paper_adapter/__main__.py`, `_quote_fn`) asks for the IEX
+  quotes of the last 60 seconds, ONE page, oldest first, and uses the last record on that page.
+- **Problems:**
+  - It never checks the quote's timestamp (age).
+  - When more than 10,000 quotes arrive in that minute, the last record on the page is **not** the newest; the
+    client's "incomplete" flag is ignored.
+  - Bid below ask is not checked (a locked or crossed quote is used as is).
+- **Before activation:**
+  - the newest quote must be obtained reliably;
+  - its age must be checked against an approved maximum;
+  - a locked, crossed, missing or stale quote must block the step (fail closed).
+
+  Not started. *(Superseded 2026-11-16: implemented and tested OFFLINE; see "Status of the four blocking issues".)*
+- **Also:** the quote is IEX only (one exchange), not the consolidated best quote. A limit priced from it can differ from
+  the market-wide best price. How Alpaca's paper simulator fills against it is unverified.
+
+### Script parameters (owner choices, 2026-11-12)
+
+| Field | Owner's choice | Meaning |
+|---|---|---|
+| `limit_price_bound_pct` | **0.10** (% of the quote) | marketable buy limit = ask × 1.001; exit limit = bid × 0.999 |
+| `resting_offset_pct` | **5** (% below the bid) | the first buy rests about 5% below the market; **unlikely** to fill before it is cancelled, but it can execute if the price falls to it |
+| `fill_wait_seconds` | **10** (s) | how long the runner waits for a marketable buy or exit to fill before requesting a cancellation |
+
+### Maximum quote age (owner choice, recorded 2026-11-13 02:46:17 UTC = 2026-11-12 21:46:17 ET)
+
+| Field | Owner's choice | Provenance |
+|---|---|---|
+| `max_quote_age_seconds` | **5** (seconds) | Owner's explicit confirmation in the Claude Code conversation on 2026-11-12, recorded at the time shown above. Earlier, the owner reported approving it in another conversation. **That earlier approval could not be found** in this sheet or in any other session's transcript, so it is not relied on. This entry rests only on today's confirmation and is not backdated. |
+
+**What it means and does not mean:**
+- **Meaning:** a quote older than 5 seconds (measured against the broker's clock, or allowing for the measured clock
+  offset) must block the step.
+- **Not implemented yet:** this belongs to the quote-freshness blocking issue above, which is still NOT implemented.
+  *Superseded 2026-11-16: now implemented and tested OFFLINE; see the status section below.*
+- **Not an authorization:** it authorizes no trading and activates no setting.
+
+Still unresolved: `session_date` (after Milestone 1 acceptance).
+
+### Status of the four blocking issues (2026-11-16; the owner choices above are unchanged)
+
+Each is now **implemented and tested OFFLINE** (synthetic fixtures, simulated paper API, `tests/test_paper_controls_completion.py`).
+None is **tested against the paper broker**, and none is **authorized**: the values above are still not in code (item 17)
+and no written authorization exists (S6).
+
+| Blocking issue | What the code now does |
+|---|---|
+| Stop price | The protective stop is placed `stop_distance_pct` below the entry's **average fill price** from its recorded executions, rounded **down** to the cent (example: a fill at 100.01 with 1 % gives a stop at 99.00). A partly filled entry that can still fill, a pending cancellation, an unknown outcome or fills not fully recorded are refused. The authorization file must state `stop_distance_pct`, and it must equal the setting. |
+| 11:15 entry cutoff | No new entry at or after `entry_cutoff_et` (America/New_York on the session date, converted with that date's rules: 11:15 ET = 15:15 UTC in summer, 16:15 UTC in winter). Cancels, the protective stop and exits continue until the window ends (11:30), within budgets and before expiry. The cutoff must lie inside the window and equal the authorization's `entry_cutoff_et`. |
+| Dry-run exclusion | Before every paper write and in the preflight: a dry-run runner process, a run record, decisions or a report for the session date refuse the write; unreadable or ambiguous evidence refuses it. The project has no scheduler, so "scheduled" means started (a process or a record). Kept outside the frozen operations code. |
+| Quote freshness | The newest quote from Alpaca's latest-quote endpoint; timestamp, bid, ask and both sizes required; bid strictly below ask; not stamped in the future; at most `max_quote_age_seconds` old, measured on the **broker's clock** (offset measured from GET /v2/clock). Checked when the price is set and **again immediately before the order is sent**. The authorization must state `max_quote_age_seconds`. Still IEX only. |
+
+Also completed: a halted, finished, expired or restarted session with anything open keeps polling and reconciling
+(read-only) until flat is verified or you press Ctrl+C, and its report says which.
 
 ---
 
@@ -58,8 +245,8 @@ Everything below is a **new decision**.
 | `protection_method` (policy, A2) | `____` (`bracket` or `stop_after_fill`) | How filled shares get a stop order at Alpaca. `bracket`: the stop is attached but stays inactive until the buy is **completely** filled. `stop_after_fill`: a separate stop is sent after the buy is final. | Every entry and every protective stop blocked |
 | `max_unprotected_seconds` (policy, A3) | `____` s | An **escalation threshold**, not a guaranteed maximum. When filled shares have been without an active stop for longer than this, new entries are blocked and you are alerted. The exposure itself continues until a protective stop or an exit is **confirmed** by Alpaca. | Every entry blocked |
 | `unprotected_exceeded_action` (policy, A3) | `____` (`block_and_alert`; `close_exposure` is **not implemented**) | What happens when that time is exceeded. | Every entry blocked |
-| Limit-price bound (authorization file / session runner) | `____` % | How far through the quote a buy or sell may be priced. | No runner can send it (the runner is not built) |
-| Resting-order offset (session runner) | `____` % below the last trade | The price of the deliberately unfillable first order. | Same |
+| Limit-price bound (authorization file / session runner) | `____` % | How far through the quote a buy or sell may be priced. | No runner can send it (the runner is built and tested offline; a blank bound refuses every write) |
+| Resting-order offset (session runner) | `____` % below the quote | How far below the current quote the first buy is priced, so that it is **unlikely** to fill before it is cancelled. It **can** execute if the price falls to it. | Same |
 
 ## 4. Emergency action and escalation
 

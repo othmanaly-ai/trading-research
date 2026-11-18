@@ -242,11 +242,15 @@ function DeskDepartments({ reducedMotion, tabs }: { reducedMotion: boolean; tabs
 // Release checklist (trading/dashboard/release_checklist.py via /api/release). Read-only. Each status links to the
 // evidence files it rests on (served as plain text from an allowlist) or names the owner decision it waits for.
 interface RelItem { category: string; id: string; requirement: string; status: string; label: string; evidence: string[];
-  scope: string; decision: string | null; note: string }
+  scope: string; decision: string | null; note: string;
+  stages?: { implemented: string; tested_offline: string; tested_against_paper: string; authorized: string | null } }
+const STAGES: [keyof NonNullable<RelItem["stages"]>, string][] = [["implemented", "Implemented"],
+  ["tested_offline", "Tested offline"], ["tested_against_paper", "Tested against paper"], ["authorized", "Authorized"]];
 interface Release { label: string; release: string; independence: string; strategy: string; statuses: Record<string, string>;
   categories: { id: string; name: string; question: string; counts: Record<string, number>; verdict: string; items: RelItem[] }[];
   doc: string }
-const REL_COLOR: Record<string, string> = { VERIFIED: "#14b8a6", IMPLEMENTED_UNVERIFIED: "#eab308", MISSING: "#ef4444", OWNER_DECISION: "#a855f7" };
+const REL_COLOR: Record<string, string> = { VERIFIED: "#14b8a6", TESTED_OFFLINE: "#38bdf8", IMPLEMENTED_UNVERIFIED: "#eab308",
+  MISSING: "#ef4444", OWNER_DECISION: "#a855f7" };
 const evidenceHref = (p: string) => `/api/release/evidence?path=${encodeURIComponent(p)}`;
 
 function ReleaseChecklist({ tick }: { tick: number }) {
@@ -268,7 +272,13 @@ function ReleaseChecklist({ tick }: { tick: number }) {
             <tbody>{c.items.map((i) => (
               <tr key={i.id}>
                 <td className="small">{i.id}</td><td className="small">{i.requirement}{i.note && <div className="muted">{i.note}</div>}</td>
-                <td><strong style={{ color: REL_COLOR[i.status] }}>{i.label}</strong></td>
+                <td><strong style={{ color: REL_COLOR[i.status] }}>{i.label}</strong>
+                  {i.stages && <ul className="notes rel-stages">{STAGES.map(([k, name]) => {
+                    const v = i.stages?.[k] ?? "UNKNOWN";
+                    return <li key={k} className="small" title={v}>
+                      <strong style={{ color: v.startsWith("YES") ? "#14b8a6" : "#ef4444" }}>{v.startsWith("YES") ? "YES" : "NO"}</strong> {name}
+                      {!v.startsWith("YES") && <span className="muted"> · {v.replace(/^NO:\s*/, "")}</span>}</li>;
+                  })}</ul>}</td>
                 <td className="small">{i.scope || "—"}</td>
                 <td className="small">{i.decision && <div>owner decision <strong>{i.decision}</strong> (<a href={evidenceHref(data.doc)} target="_blank" rel="noreferrer">decisions</a>)</div>}
                   {i.evidence.map((p) => <div key={p}><a href={evidenceHref(p)} target="_blank" rel="noreferrer"><code>{p}</code></a></div>)}</td>

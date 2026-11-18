@@ -73,7 +73,7 @@ class EntryControls:
 
 
 def session_preflight(transport, intended=None, kill_reader=None, acceptance=None, policy=None, guard=None,
-                      limits=None) -> dict:
+                      limits=None, extra=None) -> dict:
     """Every precondition for one supervised paper session, each with evidence. ok only when ALL pass.
 
     intended: (ref, evidence) from intended_account.load(); acceptance: () -> (accepted, evidence);
@@ -131,5 +131,7 @@ def session_preflight(transport, intended=None, kill_reader=None, acceptance=Non
         add("write permission for this process", [])
     except Exception as exc:
         add("write permission for this process", [f"REFUSED: {exc}"])
+    for name, reasons, evidence in extra or ():          # checks the session runner adds (clock offset, dry-run exclusion)
+        add(name, list(reasons), evidence)
     return {"ok": all(i["ok"] for i in items), "items": items,
             "note": "read-only checks; passing them authorizes nothing (written owner authorization is separate)"}

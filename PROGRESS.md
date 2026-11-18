@@ -1202,6 +1202,69 @@ authorization exists, and nothing was sent.
   connections are blocked in every test.
 - **Fingerprint:** `6cc6999855edd4f1` unchanged.
 
+## 2026-11-16: paper-execution controls completed and tested OFFLINE (nothing enabled; nothing sent)
+
+The four blocking issues in `docs/PAPER_TEST_DECISION_SHEET.md`, plus continued observation. **Implemented and tested
+offline only.** None is tested against Alpaca's paper API, and none is authorized: the owner's recorded values are
+still not in code (item 17), and no written authorization exists (S6).
+
+| Control | Implemented | Tested offline | Tested against paper | Authorized |
+|---|---|---|---|---|
+| Protective stop below the average fill price (rounded down to the cent; partial-fill states explicit) | yes | yes | no | no |
+| Entry cutoff (11:15 ET recorded), cleanup until the window ends | yes | yes | no | no |
+| Dry-run exclusion before every paper write (fail closed) | yes | yes | no | no |
+| Quote validation: newest quote, complete, bid < ask, not future-dated, at most 5 s (recorded) on the broker clock, rechecked at the write | yes | yes | no | no |
+| Halted, expired and restarted sessions keep read-only observation | yes | yes | no | no |
+
+- **Bound to the authorization:** `stop_distance_pct`, `entry_cutoff_et` and `max_quote_age_seconds` are required
+  fields, and the runner's settings must equal them.
+- **Dashboard labels:** the release checklist now separates implemented, tested offline, tested against paper and
+  authorized. Offline-only execution items are "tested offline only", no longer "verified". The authorization is never
+  shown as met because a file exists.
+- **Fingerprint: changed temporarily, then restored.** The working tree was NOT unchanged throughout the session.
+  - **What happened:** Claude added a read-only `get_latest_quote` method (and `import re`) to `trading/alpaca_client.py`,
+    one of the frozen fingerprinted files (`trading/operations/*.py`, `trading/sessions.py`, `trading/safety.py`,
+    `trading/alpaca_client.py`, `config/approved_strategies.json`). This broke the freeze rule above. The test file
+    `tests/test_alpaca_client.py` was edited to match. The client file was last written at 12:29:18 ET.
+  - **Detected** by the milestone's own fingerprint check: the working tree computed `0baa0999710cabfe` instead of
+    `6cc6999855edd4f1`.
+  - **Reverted** at about 12:40 ET with `git checkout` of both files. Afterwards `trading/alpaca_client.py` is identical
+    to the committed version (git blob `7023cef7186cd9d6f12d53bc3a26d95a59fc3dc9` in both HEAD and the working tree;
+    `git diff HEAD` empty), and the working tree computes `6cc6999855edd4f1` again.
+  - **That day's dry-run record:** its runner started at 12:14:22 ET, before the edit. It computes the fingerprint and
+    the committed-code state only once, at start (`trading/operations/runner.py`), and never loaded the edited file. Its
+    stored record therefore carries `6cc6999855edd4f1`. This says nothing about the working tree during the edit,
+    which differed for about 11 minutes.
+  - **Instead:** the latest-quote request now lives in `trading/paper_adapter/quotes.py` (`fetch_latest`), using the
+    existing client's host-allowlisted GET; no fingerprinted file is part of this milestone.
+- **Tests:** `tests/test_paper_controls_completion.py` (new); `tests/test_paper_session.py` and
+  `tests/test_release_checklist.py` updated. Full offline suite: **766 passed** (2026-11-16, 5 min 40 s).
+- **Morning start-up checklist (08:30 ET):** `docs/OPERATIONS.md`. Nothing installed or scheduled.
+
+**2026-11-17 (after the close): milestone closed out (documentation and labels only; nothing enabled; nothing sent).**
+- **Plan corrected:** `docs/PAPER_MECHANICS_SESSION_PLAN.md` sections 4, 5 and 8 no longer say no protective stop
+  exists. The sequence now matches the owner's group-3 choice (stop after fill, `stop/day`, cancelled and confirmed
+  before the exit). This is a correction, not a new policy choice.
+- **Decision sheet:** the owner's choices keep their original dates and provenance. Dated 2026-11-12 "not implemented /
+  not started" statements now point to the 2026-11-16 status section instead of being rewritten. Nothing in it is an
+  active setting.
+- **Stale labels corrected:** the desk's order-submission gate said "no order code exists; nothing calls it". The
+  offline paper runner does call it (it refuses: the flag is not set). `docs/RESEARCH_DESK.md` showed broker
+  reconciliation as not implemented; it is implemented and tested offline only. The release checklist sorted items as
+  text (EX1, EX10, EX2); it now sorts naturally. The frozen operations label "no order code exists" is left as is
+  (frozen code; still true of the dry run itself).
+- **Stages verified in an isolated read-only preview:** a file copy of the working tree outside OneDrive, a
+  read-only snapshot of the monitoring and job databases, and an empty records folder in place of `%LOCALAPPDATA%`, on
+  port 8771 with `--read-only-preview`. All 18 implemented execution items showed implemented YES, tested offline YES,
+  tested against paper NO and authorized NO. EX10, EX11, EX14 and EX15 (owner decision or missing) showed no stages. Only
+  the preview's own processes were stopped afterwards; production (8765) was not touched.
+- **Build evidence:** 2,727 of 3,296 files in `dashboard/web/node_modules` are OneDrive online-only placeholders, and a
+  build from that folder failed with `UNKNOWN: read` (errno -4094). The preview build used a clean install from the
+  project's lockfile in the copy. The production bundle (`dashboard/web/dist`, built 2026-11-15) does **not** yet show
+  the stages; the production API already serves them, because the server started at 19:56 ET runs the working-tree code.
+- **Records read from production's API (read-only):** 2026-11-17 dry run INCOMPLETE (late start 09:34:04 ET, no final
+  pre-open check, 4 of 385 decision minutes missing); acceptance streak 0 of 5; runner fingerprint `6cc6999855edd4f1`.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

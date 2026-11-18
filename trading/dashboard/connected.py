@@ -107,7 +107,7 @@ def build(desk: dict, release: dict, sim: dict | None, now: datetime) -> dict:
 
     # ---------------------------------------------------------------- tasks the desk does not list yet (from records)
     def rel_state(item):
-        return {"VERIFIED": "SUCCEEDED", "IMPLEMENTED_UNVERIFIED": "IDLE", "MISSING": "NOT IMPLEMENTED",
+        return {"VERIFIED": "SUCCEEDED", "TESTED_OFFLINE": "IDLE", "IMPLEMENTED_UNVERIFIED": "IDLE", "MISSING": "NOT IMPLEMENTED",
                 "OWNER_DECISION": "BLOCKED"}.get(item.get("status"), "UNKNOWN")
     ex7, ex13, ex1 = _release_item(release, "EX7"), _release_item(release, "EX13"), _release_item(release, "EX1")
     nodes["ex_core"] = _node(

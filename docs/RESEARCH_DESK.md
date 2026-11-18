@@ -31,9 +31,9 @@ A department's headline is its worst state (FAILED > BLOCKED > UNKNOWN), else RU
 | | Gap-down candidate | STATUS.json | owner decision | BLOCKED (DEFERRED_DATA_SEMANTICS) |
 | | Independent review | NOT CONNECTED | optional model task | DISABLED (paid calls revoked) |
 | Risk Office | Sizing, exposure, loss limit, halt | `trading/risk.py` + backtest | deterministic | IDLE, **simulation only, no execution path** |
-| | Order-submission gate | `trading/safety.py` | deterministic | DISABLED (nothing calls it; no order code) |
+| | Order-submission gate | `trading/safety.py` | deterministic | DISABLED (the paper-order runner calls it; built and tested offline only; the flag is not set) |
 | | Dry-run entry gate | `trading/operations/gate.py` | deterministic | always denies |
-| | Broker reconciliation | none | — | NOT IMPLEMENTED |
+| | Broker reconciliation | `execution_lab/lab.py` reconcile | deterministic | IDLE, tested OFFLINE only (no paper session has run) |
 | Operations | Health checks, incidents, supervision, start-up | `monitor/readiness.py`, `monitor/control.py`, `trading/startup.py` | deterministic | readiness / incidents / server_runs |
 | | Dry run and acceptance | `trading/operations` | deterministic, started by the owner | operations store + runner status file |
 | | Report completion (existing criterion) | `readiness.reliability_summary` | deterministic | stored reports |

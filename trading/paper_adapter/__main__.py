@@ -1,7 +1,8 @@
 """Supervised paper-order mechanics session: owner-run command line (normal PowerShell window only).
 
     python -m trading.paper_adapter check      # OFFLINE: what still blocks the session (no network, no credentials)
-    python -m trading.paper_adapter observe    # read-only: poll and reconcile an existing session's records
+    python -m trading.paper_adapter observe    # read-only: poll and reconcile an existing session's records, and
+                                               # keep doing so until flat is verified or you press Ctrl+C
     python -m trading.paper_adapter run        # the scripted session; refused unless EVERY gate passes
 
 Nothing here creates the authorization, records owner settings, or relaxes a check. `run` and `observe` refuse inside a
@@ -16,7 +17,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from trading.execution_lab import intended_account
@@ -56,18 +57,43 @@ def _readers():
 
 
 def _quote_fn(symbol: str | None):
-    """Latest IEX quote through the existing read-only client (GET, data host). Real-time IEX on the free plan."""
+    """The NEWEST IEX quote record through the existing read-only client (GET /v2/stocks/{symbol}/quotes/latest on the
+    data host; real-time IEX on the free plan). Returned raw; the session validates it (quotes.py)."""
     if not symbol:
         return None
     from trading.alpaca_client import ReadOnlyAlpacaClient, load_credentials
+    from trading.paper_adapter.quotes import fetch_latest, latest_from_response
     client = ReadOnlyAlpacaClient(*load_credentials())
 
     def latest():
-        end = datetime.now(timezone.utc)
-        res = client.get_quotes(symbol, (end - timedelta(seconds=60)).isoformat(), end.isoformat(), "iex", 1)
-        q = (res.get("quotes") or [])[-1:] or [None]
-        return {"bid": float(q[0]["bp"]), "ask": float(q[0]["ap"])} if q[0] else None
+        return latest_from_response(symbol, fetch_latest(client, symbol, "iex"))
     return latest
+
+
+def _runner_processes() -> list[int] | None:
+    """Process ids whose command line runs the dry-run runner (`-m trading.operations run`). None = unreadable.
+    Read-only (Get-CimInstance); the same query style as the monitor's readiness check, kept here because this
+    package may not import monitoring code."""
+    import subprocess
+    cmd = ("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | "
+           "Where-Object { $_.CommandLine -like '*trading.operations*' -and $_.CommandLine -match '\\srun(\\s|$)' } | "
+           "ForEach-Object { $_.ProcessId }")
+    try:
+        p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd], capture_output=True,
+                           text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if p.returncode != 0:
+        return None
+    try:
+        return [int(x) for x in p.stdout.split()]
+    except ValueError:
+        return None
+
+
+def _dryrun_evidence():
+    from trading.operations.snapshot import collect as ops_snapshot
+    return {"snapshot": ops_snapshot(), "runner_processes": _runner_processes()}
 
 
 def check() -> dict:
@@ -98,7 +124,8 @@ def _session(restart: bool) -> S.SupervisedPaperSession:
     kill, acceptance = _readers()
     s = S.SupervisedPaperSession(transport, L.Ledger(str(path)), now_fn=lambda: datetime.now(timezone.utc),
                                  intended=intended_account.load(), kill_reader=kill, acceptance_reader=acceptance,
-                                 quote_fn=_quote_fn(S.APPROVED_SETTINGS.symbol), restart=restart)
+                                 quote_fn=_quote_fn(S.APPROVED_SETTINGS.symbol), restart=restart,
+                                 dryrun_evidence=_dryrun_evidence)
     holder["s"] = s
     return s
 
@@ -109,10 +136,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "check":
         out = check()
-    elif a.cmd == "observe":
-        s = _session(restart=True)
-        s.observe()
-        out = s.report()
+    elif a.cmd == "observe":                  # read-only; keeps observing until flat is verified or Ctrl+C
+        out = _session(restart=True).run()
     else:
         out = _session(restart=False).run()
     print(json.dumps(out, indent=1, default=str))

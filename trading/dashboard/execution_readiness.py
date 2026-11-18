@@ -61,13 +61,19 @@ def collect() -> dict:
                                f"{', recorded ' + d['recorded_utc'] if d else ''}); the same drills through the order adapter over "
                                f"a SIMULATED Alpaca API ({'all passed' if ps and ps.get('passed') else 'not all passed' if ps else 'no recorded run'}"
                                f"{', recorded ' + ps['recorded_utc'] if ps else ''}); kill switch and paper-only account checks "
-                               "tested offline; none tested against the paper account")})
+                               "tested offline; the protective stop from the average fill, the entry cutoff, the dry-run "
+                               "exclusion, quote validation and continued observation tested offline (2026-11-16); none "
+                               "tested against the paper account")})
     items.append({"id": "plan", "item": "Written test scope and limits",
                   "status": "NOT MET", "evidence": f"{PLAN.name} is a DRAFT with owner blanks; not approved" if PLAN.exists()
                   else "no test plan"})
+    # A file that exists is not an authorization: its content, plan hash, account, date, window, expiry and bound
+    # settings are validated only by the paper session's own checks, which the dashboard must not reach.
     items.append({"id": "authorization", "item": "Explicit authorization to submit the specified paper orders",
-                  "status": "MET" if AUTHORIZATION.exists() else "NOT GIVEN",
-                  "evidence": "no written authorization on record"})
+                  "status": "PRESENT, NOT VALIDATED HERE" if AUTHORIZATION.exists() else "NOT GIVEN",
+                  "evidence": ("a file exists but the dashboard does not validate it; the session's offline `check` "
+                               "command and its gate before every write do" if AUTHORIZATION.exists()
+                               else "no written authorization on record")})
     # Described, never imported or named by module path: the dashboard must stay unable to reach the adapter.
     adapter = {"status": "OFFLINE (fixtures and a simulated API) ONLY", "evidence": "offline order adapter: documented "
                "request formats, fixture and simulated transports, session controls and preflight; no network transport "

@@ -16,7 +16,8 @@ links to its evidence files.
 
 | Status | Meaning |
 |---|---|
-| **Implemented and verified** | Built, and evidence verifies it **within the stated scope**. "Offline" means synthetic fixtures and an injected fake or simulated transport: nothing at a broker. |
+| **Implemented and verified** | Built, and evidence verifies it where it matters. For a broker-execution control that means tested **against the paper broker and authorized**: no execution item qualifies today. |
+| **Implemented and tested offline only (not at a broker)** | Built and tested with synthetic fixtures and an injected fake or simulated transport. Never exercised against Alpaca's paper API, and not authorized. (Before 2026-11-16 these items were labelled "verified"; the label overstated them.) |
 | **Implemented but unverified** | Built, but the evidence that would verify it does not exist yet. |
 | **Missing** | Not built, or no evidence. |
 | **Awaiting an owner decision** | Waits for a decision named below. |
@@ -32,7 +33,7 @@ A count of passing tests is never a readiness claim. It is a precondition at mos
 
 | Id | Requirement | Status | Evidence |
 |---|---|---|---|
-| OP1 | Milestone 1: five consecutive PASS dry-run sessions on one committed fingerprint | Implemented but unverified | Stored reports: 2026-11-11 **PASS**, 2026-11-12 **INCOMPLETE** (late start 09:30:21 ET; no 09:25 check). Under the existing rules that resets the streak to 0. Authoritative count: `python -m trading.operations acceptance` in a normal PowerShell window. Fingerprint `6cc6999855edd4f1`. |
+| OP1 | Milestone 1: five consecutive PASS dry-run sessions on one committed fingerprint | Implemented but unverified | Classified sessions read from production on 2026-11-17 (after the close): 2026-11-11 **PASS**, 11-12 **INCOMPLETE**, 11-13 **PASS**, 11-16 **INCOMPLETE**, 11-17 **INCOMPLETE** (late starts; no 09:25 check). Current streak 0 of 5. The dashboard reads the live streak from records. Authoritative count: `python -m trading.operations acceptance` in a normal PowerShell window. Fingerprint `6cc6999855edd4f1`. |
 | OP2 | Session rules fixed before evidence | Implemented and verified | `docs/DRY_RUN_ACCEPTANCE.md`; operations tests |
 | OP3 | One supervised data worker; daily evidence report finalized | Implemented and verified | 2026-11-11 and 2026-11-12 reports FINALIZED; 0 downtime, 0 API failures |
 | OP4 | On-time start every session | **Awaiting owner decision O1** | 2026-11-12 failed only on start time: the PC was shut down at 01:04 ET and startup ran at 09:30 ET |
@@ -41,21 +42,32 @@ A count of passing tests is never a readiness claim. It is a precondition at mos
 
 ## B. Broker execution (paper)
 
+Every execution control carries four separate stages in the live copy: **implemented · tested offline · tested
+against paper · authorized**. Today every control below is implemented and tested offline; **none** is tested against
+the paper broker and **none** is authorized (policy and session-limit values unset; the runner's settings recorded in
+`docs/PAPER_TEST_DECISION_SHEET.md` only; no validated written authorization). A file that merely exists never makes a
+stage YES.
+
 | Id | Requirement | Status | Scope / evidence |
 |---|---|---|---|
-| EX1 | Append-only order and fill records; totals from the ledger only | Implemented and verified | offline; `trading/execution_lab/ledger.py`, `tests/test_execution_core.py` |
-| EX2 | Unknown outcomes never resubmitted; resolved only by lookup | Implemented and verified | offline |
-| EX3 | Duplicate and out-of-order updates applied once | Implemented and verified | offline |
-| EX4 | Partial fills, cancel/fill races, inactive bracket legs | Implemented and verified | offline |
-| EX5 | Kill switch checked at validation and again just before sending | Implemented and verified | offline; fail closed |
-| EX6 | Intended-account checks before every entry | Implemented and verified | offline; account identity recorded in `config/intended_paper_account.json` |
-| EX7 | **Session limits:** position, open orders, exposure, test loss; entry budget separate from reserved cleanup capacity (exits, protective stops, cancels) | Implemented and verified | **offline, added 2026-11-12**; partial fills, unknown outcomes and pending cancels are reserved for; retries beyond one exit per symbol are not (sized by your budgets, S1). `trading/execution_lab/session_limits.py`, `tests/test_session_limits.py` |
-| EX8 | Recovery after a genuinely fresh process restart | Implemented and verified | offline; 14 crash drills plus a subprocess restart test for the limits |
-| EX9 | Independent accounting and reconciliation | Implemented and verified | offline; differences recorded, never forced |
+| EX1 | Append-only order and fill records; totals from the ledger only | Tested offline only | `trading/execution_lab/ledger.py`, `tests/test_execution_core.py` |
+| EX2 | Unknown outcomes never resubmitted; resolved only by lookup | Tested offline only | |
+| EX3 | Duplicate and out-of-order updates applied once | Tested offline only | |
+| EX4 | Partial fills, cancel/fill races, inactive bracket legs | Tested offline only | |
+| EX5 | Kill switch checked at validation and again just before sending | Tested offline only | fail closed |
+| EX6 | Intended-account checks before every entry | Tested offline only | account identity recorded in `config/intended_paper_account.json` |
+| EX7 | **Session limits:** position, open orders, exposure, test loss; entry budget separate from reserved cleanup capacity (exits, protective stops, cancels) | Tested offline only | **added 2026-11-12**; partial fills, unknown outcomes and pending cancels are reserved for; retries beyond one exit per symbol are not (sized by your budgets, S1). `trading/execution_lab/session_limits.py`, `tests/test_session_limits.py` |
+| EX8 | Recovery after a genuinely fresh process restart | Tested offline only | 14 crash drills plus subprocess restart tests |
+| EX9 | Independent accounting and reconciliation | Tested offline only | differences recorded, never forced |
+| EX16 | Protective stop **1 % (your setting) below the average fill price**, rounded down to the cent; partial-fill states explicit; stop distance bound to the authorization | Tested offline only | **2026-11-16**; refused while the entry is PARTIALLY_FILLED, CANCEL_PENDING or UNKNOWN, or when fills are not fully recorded (`tests/test_paper_controls_completion.py`) |
+| EX17 | **Entry cutoff** (no new entry at or after 11:15 ET) with cleanup until the window ends (11:30 ET) | Tested offline only | **2026-11-16**; boundaries and both time-zone seasons tested; bound to the authorization |
+| EX18 | **Dry-run exclusion** before every paper write | Tested offline only | **2026-11-16**; runner process, run record, decisions or report for the date refuse the write; unreadable or ambiguous evidence refuses too; outside the frozen operations code |
+| EX19 | **Quote validation**: newest quote, complete, bid below ask, not future-dated, at most 5 s old (your setting) on the broker clock, rechecked just before each priced write | Tested offline only | **2026-11-16**; IEX quote only (one exchange); paper-simulator fills against it unverified |
+| EX20 | Halted, expired or restarted sessions keep read-only observation until flat is verified or you stop it | Tested offline only | **2026-11-16**; the report says why observation ended; nothing is sent after expiry |
 | EX10 | Execution-policy values | **Awaiting owner decisions A1-A6** | 11 of 11 fields UNSET; each blocks what it governs |
 | EX11 | Session-limit values for the paper test | **Awaiting owner decision S1** | 6 of 6 UNSET; blank in the plan |
-| EX12 | Paper-only network transport | Implemented but unverified | built and tested **offline** 2026-11-12 (owner items 15-16); never connected (`tests/test_paper_transport.py`) |
-| EX13 | Supervised session runner | Implemented but unverified | built and tested **offline**; never run; every write refused until the owner's settings and authorization exist (`tests/test_paper_session.py`) |
+| EX12 | Paper-only network transport | Tested offline only | built 2026-11-12 (owner items 15-16); never connected (`tests/test_paper_transport.py`) |
+| EX13 | Supervised session runner | Tested offline only | never run; every write refused until the owner's settings and authorization exist (`tests/test_paper_session.py`) |
 | EX14 | Broker behaviours confirmed at the paper broker | Missing | only the supervised paper test can establish them |
 | EX15 | Real-world fill quality and slippage | Missing | **paper fills cannot establish it**; only real-money fills can |
 
@@ -75,7 +87,7 @@ A count of passing tests is never a readiness claim. It is a precondition at mos
 | Id | Requirement | Status | Evidence |
 |---|---|---|---|
 | AU1 | Intended paper account confirmed | Implemented and verified | confirmed 2026-11-12 01:30 UTC; identification only |
-| AU2 | Written paper-test authorization | **Awaiting owner decision S6** | only the owner writes `config/paper_order_test_authorization.json` |
+| AU2 | Written paper-test authorization | **Awaiting owner decision S6** | only the owner writes `config/paper_order_test_authorization.json`. Never shown as verified because the file exists: only the session's own checks validate it (since 2026-11-16 it must also state `stop_distance_pct`, `entry_cutoff_et` and `max_quote_age_seconds`) |
 | AU3 | Strategy approval | **Awaiting owner decision R3** | none |
 | AU4 | Approval to build the paper transport and runner | Implemented and verified | approved 2026-11-12 (items 15-16: build and offline test only) |
 

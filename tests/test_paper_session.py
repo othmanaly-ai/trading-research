@@ -37,7 +37,25 @@ POLICY = ExecutionPolicy(order_type="limit", time_in_force="day", protection_met
 LIMITS = SessionLimits(max_position_shares=1, max_open_orders=1, max_gross_notional=1000.0, test_loss_limit=5.0,
                        max_cleanup_orders=3, max_cancel_requests=3, label=SYN)
 SETTINGS = S.TestSettings(symbol="SYN", limit_price_bound_pct=0.1, resting_offset_pct=5.0, stop_distance_pct=1.0,
-                          fill_wait_seconds=10.0, label=SYN)
+                          fill_wait_seconds=10.0, entry_cutoff_et="11:15", max_quote_age_seconds=5.0, label=SYN)
+
+
+def quote_at(w, bid=99.99, ask=100.01, age_s=0.0, **over):
+    """A raw latest-quote record stamped age_s seconds before the world's (= broker's) clock. SYNTHETIC."""
+    q = {"t": (w.now() - timedelta(seconds=age_s)).isoformat().replace("+00:00", "Z"), "bp": bid, "ap": ask,
+         "bs": 100, "as": 100}
+    q.update(over)
+    return q
+
+
+def clean_dryrun(date="2030-06-03"):
+    """Dry-run evidence with nothing conflicting on `date` (SYNTHETIC)."""
+    return lambda: {"runner_processes": [],
+                    "snapshot": {"available": True, "today": {"date": date},
+                                 "runner": {"run_id": "r-earlier", "session_date": "2030-05-31", "alive": False,
+                                            "ended_utc": "2030-05-31T21:20:00+00:00"},
+                                 "today_decisions": {"recorded": 0, "expected": 385, "allowed": 0},
+                                 "recent_reports": [{"session_date": "2030-05-31", "classification": "PASS"}]}}
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +78,7 @@ def write_auth(tmp: Path, plan: Path, **over) -> Path:
          "session_date": "2030-06-03", "window_et": "10:30-11:30", "symbol": "SYN", "order_types": ["limit/day", "stop/day"],
          "max_qty_per_order": 1, "max_position": 1, "max_open_orders": 1, "max_entry_orders": 2, "max_cleanup_orders": 3,
          "max_cancels": 3, "max_notional": 1000.0, "test_loss_limit": 5.0, "max_unprotected_seconds": 60,
+         "stop_distance_pct": 1.0, "entry_cutoff_et": "11:15", "max_quote_age_seconds": 5.0,
          "authorized_by": "synthetic test", "authorized_utc": "2030-06-03T13:00:00Z", "expires_utc": "2030-06-03T15:30:00Z"}
     a.update(over)
     p = tmp / "auth.json"
@@ -100,19 +119,22 @@ class World:
 
 
 def make(tmp_path, *, world_kw=None, auth_over=None, policy=POLICY, limits=LIMITS, settings=SETTINGS, ref=REF,
-         ledger=None, broker=None, restart=False, kill=None, plan_text="synthetic plan v1"):
+         ledger=None, broker=None, restart=False, kill=None, plan_text="synthetic plan v1", quote_fn=None,
+         dryrun=None, observe_cycles=2):
     plan = tmp_path / "plan.md"
     if not plan.exists():
         plan.write_text(plan_text, encoding="utf-8")
     auth = write_auth(tmp_path, plan, **(auth_over or {}))
     b = broker or FakeBroker()
-    tr = SimulatedPaperTransport(b)
     w = World(b, **(world_kw or {}))
+    tr = SimulatedPaperTransport(b, clock_fn=w.now)               # the simulated broker clock is the world clock
     kill = kill or Switch()
     s = S.SupervisedPaperSession(tr, ledger or L.Ledger(), now_fn=w.now, intended=(ref, "synthetic"), kill_reader=kill,
                                  acceptance_reader=lambda: (True, "synthetic"),
-                                 quote_fn=lambda: {"bid": 99.99, "ask": 100.01}, policy=policy, limits=limits,
-                                 settings=settings, auth_path=auth, plan_path=plan, sleep_fn=w.sleep, restart=restart)
+                                 quote_fn=quote_fn(w) if quote_fn else (lambda: quote_at(w)), policy=policy,
+                                 limits=limits, settings=settings, auth_path=auth, plan_path=plan, sleep_fn=w.sleep,
+                                 restart=restart, dryrun_evidence=dryrun or clean_dryrun(),
+                                 max_observe_cycles=observe_cycles)
     return s, tr, b, w, kill
 
 
@@ -217,13 +239,25 @@ def test_kill_switch_after_step_one_stops_new_entries_but_not_cleanup(tmp_path, 
 # ---------------------------------------------------------------- unknown outcome
 
 def test_unknown_outcome_halts_and_is_never_resubmitted(tmp_path, writes_enabled):
-    s, tr, b, w, _ = make(tmp_path)
+    s, tr, b, w, _ = make(tmp_path, observe_cycles=0)                # no continued observation: the state at the halt
     b.script_submit("accept", "lost_after_record")                   # the 2nd entry's answer is lost
     rep = s.run()
     cid = next(c for c in b.orders if c.endswith(":0002"))
     assert b.submit_calls[cid] == 1
     assert rep["status"].startswith("INCOMPLETE")
     assert any(o["order_id"] == cid for o in rep["open_orders"]) or any(cid in str(a) for a in rep["attention"])
+
+
+def test_unknown_outcome_is_resolved_only_by_continued_observation_never_by_resending(tmp_path, writes_enabled):
+    (tmp_path / "o").mkdir()
+    s, tr, b, w, _ = make(tmp_path / "o", observe_cycles=5)
+    b.script_submit("accept", "lost_after_record")
+    rep = s.run()
+    cid = next(c for c in b.orders if c.endswith(":0002"))
+    assert b.submit_calls[cid] == 1                                  # never re-sent
+    assert rep["status"].startswith("HALTED") and "flat, verified by reconciliation" in rep["status"]
+    assert rep["observation"]["ended"].startswith("resolved")         # observation, lookup and the confirmed cancel did it
+    assert not rep["status"].startswith("COMPLETE")
 
 
 # ---------------------------------------------------------------- fractional exposure
@@ -264,17 +298,17 @@ from trading.execution_lab.fake_broker import FakeBroker
 from trading.paper_adapter import session as S
 from trading.paper_adapter.simulated import SimulatedPaperTransport
 b = FakeBroker.load(sys.argv[2])
-tr = SimulatedPaperTransport(b)
 now = lambda: datetime(2030, 6, 3, 15, 0, tzinfo=timezone.utc)
+tr = SimulatedPaperTransport(b, clock_fn=now)
 s = S.SupervisedPaperSession(tr, L.Ledger(sys.argv[1]), now_fn=now, intended=(T.REF, "synthetic"),
                              kill_reader=T.Switch(), acceptance_reader=lambda: (True, "synthetic"),
-                             quote_fn=lambda: {"bid": 99.99, "ask": 100.01}, policy=T.POLICY, limits=T.LIMITS,
+                             quote_fn=None, policy=T.POLICY, limits=T.LIMITS,
                              settings=T.SETTINGS, auth_path=sys.argv[3], plan_path=sys.argv[5], sleep_fn=lambda s: None,
-                             restart=True)
+                             restart=True, dryrun_evidence=T.clean_dryrun(), max_observe_cycles=3)
 rep = s.run()
 print(json.dumps({"status": rep["status"], "positions": rep["positions"],
                   "writes": [r for r in tr.requests if r["method"] != "GET"], "steps": rep["steps"],
-                  "pid": __import__("os").getpid()}))
+                  "observation": rep["observation"], "pid": __import__("os").getpid()}))
 """
 
 
@@ -301,6 +335,8 @@ def test_restart_in_a_fresh_process_observes_and_never_reruns_the_script(tmp_pat
     assert out["pid"] != os.getpid()
     assert out["writes"] == [] and out["positions"] == {"SYN": {"qty": 1, "qty_exact": "1"}}            # nothing re-sent; the share is still shown
     assert out["status"].startswith("INCOMPLETE") and out["steps"][0]["step"] == "not_rerun"
+    # the restarted process keeps observing (read-only) and says why it stopped; it never ends silently
+    assert out["observation"]["cycles"] == 3 and "OUTSTANDING" in out["observation"]["ended"]
 
 
 # ---------------------------------------------------------------- the real transport behind the session
@@ -336,10 +372,12 @@ def test_the_real_transport_class_carries_the_session_through_its_own_gate(tmp_p
     plan.write_text("synthetic plan v1", encoding="utf-8")
     auth = write_auth(tmp_path, plan)
     w = World(b)
+    sim.clock_fn = w.now
     s = S.SupervisedPaperSession(tr, L.Ledger(), now_fn=w.now, intended=(REF, "synthetic"), kill_reader=Switch(),
                                  acceptance_reader=lambda: (True, "synthetic"),
-                                 quote_fn=lambda: {"bid": 99.99, "ask": 100.01}, policy=POLICY, limits=LIMITS,
-                                 settings=SETTINGS, auth_path=auth, plan_path=plan, sleep_fn=w.sleep)
+                                 quote_fn=lambda: quote_at(w), policy=POLICY, limits=LIMITS,
+                                 settings=SETTINGS, auth_path=auth, plan_path=plan, sleep_fn=w.sleep,
+                                 dryrun_evidence=clean_dryrun(), max_observe_cycles=2)
     holder["s"] = s
     rep = s.run()
     assert rep["status"].startswith("COMPLETE (mechanics only)"), rep

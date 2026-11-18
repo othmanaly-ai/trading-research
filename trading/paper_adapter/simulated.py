@@ -31,8 +31,11 @@ class SimulatedPaperTransport:
     simulated = True
 
     def __init__(self, broker: FakeBroker, host: str = PAPER_HOST, market_open: bool = True,
-                 account_status: str = "ACTIVE", account_id: str = SIMULATED_ACCOUNT_ID, trading_blocked: bool = False):
-        self.b, self.host, self.market_open = broker, host, market_open
+                 account_status: str = "ACTIVE", account_id: str = SIMULATED_ACCOUNT_ID, trading_blocked: bool = False,
+                 clock_fn=None):
+        """clock_fn: the simulated broker clock (a callable returning an aware datetime) for GET /v2/clock's
+        timestamp; without it the timestamp is the literal "SIMULATED" (unparseable: quote age cannot be measured)."""
+        self.b, self.host, self.market_open, self.clock_fn = broker, host, market_open, clock_fn
         self.account_status, self.account_id, self.trading_blocked = account_status, account_id, trading_blocked
         self.requests: list[dict] = []
 
@@ -111,7 +114,8 @@ class SimulatedPaperTransport:
                          "cash": repr(round(self.b.cash, 6)), "trading_blocked": self.trading_blocked,
                          "account_blocked": False, "pattern_day_trader": False}
         if method == "GET" and path == "/v2/clock":
-            return 200, {"is_open": self.market_open, "timestamp": "SIMULATED"}
+            return 200, {"is_open": self.market_open,
+                         "timestamp": self.clock_fn().isoformat() if self.clock_fn else "SIMULATED"}
         raise AssertionError(f"simulated transport: unsupported {method} {path}")
 
 
