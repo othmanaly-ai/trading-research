@@ -1319,6 +1319,36 @@ still not in code (item 17), and no written authorization exists (S6).
 - Verification of the panel milestone (`2a2db04`): full offline suite on the committed code, 794 passed, 0 failed
   (exit 0). An earlier "793 passed + 1 failed" run preceded the boundary fix and is superseded. Fingerprint unchanged.
 
+## 2026-11-18 (evening): research plan, read-only paper rehearsal, start-up and move proposal
+
+- **Deployed and verified** (owner approval): the readiness panel on 8765; one server, the same worker (no relaunch
+  recorded), acceptance read from the records (1 of 5), PAPER "no paper session", orders disabled, no browser errors.
+  Old page build kept as `dashboard/web/dist-prev-20261115`.
+- **Research (PROPOSED, nothing fetched or evaluated):** `research/candidates/sector_relative_strength/PLAN.md` and
+  `STATUS.json`. It is the 2026-11-12 Option 1, made exact. A cost gate on measured sector-ETF spreads runs before any
+  bar download; there are 11 predeclared rejection rules; α is split to 1.67% for the third hypothesis on the
+  development period; all request, size and cost bounds are stated. It honestly states that no current evidence
+  supports a strong candidate.
+- **Read-only paper rehearsal: implemented and tested offline, never run.**
+  - `python -m trading.paper_adapter rehearse` (`trading/paper_adapter/rehearsal.py`).
+  - It makes one bounded pass of at most 12 GET requests. Writes are refused twice: by a GET-only wrapper and by a
+    write gate that always refuses.
+  - It creates no ledger and writes nothing to `paper_mechanics`. It reads session ledgers read-only.
+  - Results are PASS / FAIL / UNAVAILABLE / MARKET CLOSED / NOT RUN.
+  - `observe` was found unsuitable as a rehearsal: it creates the day's session ledger, which would block that date's
+    real session.
+  - Tests: `tests/test_paper_rehearsal.py` (12; full suite 806 passed). One run makes 6 GET requests (5 paper host,
+    1 data-host quote). `observe` is a documented interface hazard (launcher docstring), unchanged. The owner runs it
+    from normal PowerShell, after approval; it is not an order-mechanics
+    test.
+- **Start-up and move proposal completed** (`docs/STARTUP_RELIABILITY_PROPOSAL.md`; O2 and O3 still unapproved):
+  - the exact task XML;
+  - behaviour after sleep, shutdown or a missed start, with no catch-up, because a late run can change a session's
+    classification;
+  - the move runbook: stop order, backup-API database copy (tested read-only into scratch: 5 databases `ok`), a hash
+    manifest, a recreated `.venv` and `node_modules`;
+  - the verification table, rollback, and a nightly backup outside live syncing.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real
