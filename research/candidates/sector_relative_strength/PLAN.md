@@ -1,5 +1,16 @@
 # Sector-ETF intraday relative strength: development-research plan (PROPOSED, not approved)
 
+> **Superseded in part (2026-11-18):** after the owner's review, sections 4-8 are replaced where they differ by
+> `STAGE_A_PROPOSAL.md`. That file covers:
+> - the cost-input separation;
+> - the carried-forward quote limitations;
+> - the gate, with no silent universe change;
+> - the hypothesis audit and the bootstrap design;
+> - executable fill assumptions;
+> - SIP and IEX signal bars for the leader comparison.
+>
+> In particular, the "remove ETFs that fail the gate" rule in section 4 is **withdrawn**.
+
 Written 2026-11-18. **Status: a plan for the owner's review.** Nothing is approved, implemented, downloaded or
 evaluated. No price, quote or return data was read to write it. Validation (2022-01-03 to 2024-06-28) and final
 (2024-07-01 to 2026-10-30) data stay untouched. Experiments 001 and 002 stay closed; the pre-holiday candidate stays

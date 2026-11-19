@@ -4,10 +4,10 @@
   "state": "PROPOSED",
   "is_experiment": false,
   "performance_evaluated": false,
-  "status": "PROPOSED 2026-11-18 for the owner's review. Nothing downloaded or evaluated; no sector-ETF data has ever been retrieved. A cost gate (measured ETF spreads) runs before any bar download and can close the candidate without any return being seen.",
+  "status": "PROPOSED 2026-11-18; Stage A corrected the same day after owner review (STAGE_A_PROPOSAL.md). Nothing approved, downloaded or evaluated; no sector-ETF data has ever been retrieved. A failed cost gate means NOT ESTABLISHED (cost) as specified, never evidence of no effect; the universe is never changed silently.",
   "decided_utc": null,
   "decided_by": null,
-  "downloads": "NONE (plan section 7 bounds: quotes <= 600 requests / 100 MB; IEX bars <= 60 / 10 MB; bars <= 1,500 / 1.3 GB, only if the gate passes)",
+  "downloads": "NONE (Stage A bound if approved: <= 624 requests, <= 102 MB, $0; no bar after 10:00 ET)",
   "blockers": [
     "Owner approval of the plan, then of a committed SPEC.md before any request",
     "Sector-ETF spreads unmeasured (Stage A)",
@@ -18,9 +18,10 @@
     "Slippage and fees remain model assumptions; quotes cannot measure slippage",
     "Third hypothesis on the 2016-2021 development period: alpha split to 1.67%"
   ],
-  "resume_requires": "Owner approval of research/candidates/sector_relative_strength/PLAN.md section 9 step 1.",
+  "resume_requires": "Owner approval of STAGE_A_PROPOSAL.md section 9, decision 1.",
   "records": [
     "research/candidates/sector_relative_strength/PLAN.md",
+    "research/candidates/sector_relative_strength/STAGE_A_PROPOSAL.md",
     "research/candidates/HYPOTHESES_2026-11-12.md",
     "feasibility/spread_measurement/FINDINGS_pilot.md",
     "research/EXPLORATION_LOG.md"

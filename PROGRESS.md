@@ -1349,6 +1349,26 @@ still not in code (item 17), and no written authorization exists (S6).
     manifest, a recreated `.venv` and `node_modules`;
   - the verification table, rollback, and a nightly backup outside live syncing.
 
+## 2026-11-18 (late): rehearsal made single-attempt; Stage A corrected (nothing run or fetched)
+
+- **Rehearsal:**
+  - The quote request now makes exactly one attempt, even on HTTP 429. It uses the frozen client's own `sleep`
+    parameter, and the client file is unchanged.
+  - The supervised session keeps its default handling.
+  - One run makes 6 requests: 5 to the paper host and 1 to the data host.
+  - It was not run: inside the Claude desktop app it refuses before any request. The owner runs it once from normal
+    PowerShell.
+- **Research:** `research/candidates/sector_relative_strength/STAGE_A_PROPOSAL.md` (PROPOSED) corrects PLAN.md
+  sections 4-8:
+  - cost inputs separated into observed, estimated and stress;
+  - the A1-A5 limitations carried forward;
+  - no silent change of the universe, and a failed gate labelled NOT ESTABLISHED (cost);
+  - the threshold derived from the evaluation's power;
+  - a full hypothesis audit, with Bonferroni m = 3 and a stationary block bootstrap;
+  - executable fill assumptions;
+  - SIP and IEX signal bars inside a 624-request, 102 MB, $0 bound.
+- Full suite 807 passed; fingerprint `6cc6999855edd4f1`.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real
