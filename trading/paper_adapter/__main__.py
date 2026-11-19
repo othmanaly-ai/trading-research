@@ -65,14 +65,22 @@ def _readers():
     return kill_state, acceptance
 
 
-def _quote_fn(symbol: str | None):
+def _no_rate_limit_retry(_seconds) -> None:
+    """Passed as the read-only client's `sleep`: the client sleeps only before repeating a GET after HTTP 429, so
+    refusing here means exactly one attempt (the rehearsal's 'no retries' rule). The client file is not changed."""
+    raise RuntimeError("HTTP 429 (rate limited) from the data host: not retried (rehearsal makes one attempt)")
+
+
+def _quote_fn(symbol: str | None, *, retry_on_rate_limit: bool = True, http=None):
     """The NEWEST IEX quote record through the existing read-only client (GET /v2/stocks/{symbol}/quotes/latest on the
-    data host; real-time IEX on the free plan). Returned raw; the session validates it (quotes.py)."""
+    data host; real-time IEX on the free plan). Returned raw; the session validates it (quotes.py).
+    The supervised session keeps the client's default 429 handling; the rehearsal passes retry_on_rate_limit=False."""
     if not symbol:
         return None
     from trading.alpaca_client import ReadOnlyAlpacaClient, load_credentials
     from trading.paper_adapter.quotes import fetch_latest, latest_from_response
-    client = ReadOnlyAlpacaClient(*load_credentials())
+    kw = {} if retry_on_rate_limit else {"sleep": _no_rate_limit_retry}
+    client = ReadOnlyAlpacaClient(*load_credentials(), http=http, **kw)
 
     def latest():
         return latest_from_response(symbol, fetch_latest(client, symbol, "iex"))
@@ -143,7 +151,8 @@ def rehearse() -> dict:
         finally:
             db.close()
     out = R.rehearse(PaperHttpTransport(write_gate=_refuse_write), now_fn=lambda: datetime.now(timezone.utc),
-                     intended=intended_account.load(), quote_fn=_quote_fn(S.APPROVED_SETTINGS.symbol),
+                     intended=intended_account.load(),
+                     quote_fn=_quote_fn(S.APPROVED_SETTINGS.symbol, retry_on_rate_limit=False),
                      symbol=S.APPROVED_SETTINGS.symbol, max_quote_age_s=S.APPROVED_SETTINGS.max_quote_age_seconds,
                      ledgers=ledgers)
     d = records.parent / REHEARSAL_SUBDIR

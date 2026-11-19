@@ -190,7 +190,7 @@ def test_cli_rehearsal_writes_only_its_own_record_and_exposes_no_credentials(tmp
     from trading.paper_adapter import transport as T
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setattr(M, "_refuse_inside_packaged_app", lambda: None)
-    monkeypatch.setattr(M, "_quote_fn", lambda symbol: quote())
+    monkeypatch.setattr(M, "_quote_fn", lambda symbol, **kw: quote())
     monkeypatch.setattr(M, "datetime", type("D", (), {"now": staticmethod(lambda tz=None: NOW)}))
     monkeypatch.setattr(M.intended_account, "load", lambda path=None: (REF, "confirmed (synthetic)"))
     fake = Fake()
@@ -217,3 +217,29 @@ def test_cli_rehearsal_writes_only_its_own_record_and_exposes_no_credentials(tmp
     assert "SECRET-SYNTH" not in text and "KEY-SYNTH" not in text and "APCA" not in text
     assert json.loads(text)["requests"]["count"] <= R.MAX_REQUESTS
     assert all(m == "GET" for m, _ in fake.sent)
+
+
+def test_rehearsal_quote_makes_one_attempt_even_when_rate_limited(monkeypatch):
+    import trading.alpaca_client as AC
+    from trading.paper_adapter import __main__ as M
+    monkeypatch.setattr(AC, "load_credentials", lambda: ("KEY-SYNTH", "SECRET-SYNTH"))
+
+    class R429:
+        status_code, text = 429, "rate limited"
+
+        def json(self):
+            return {"message": "rate limited"}
+
+    class Http:
+        calls = 0
+
+        def get(self, *a, **k):
+            Http.calls += 1
+            return R429()
+    latest = M._quote_fn("SPY", retry_on_rate_limit=False, http=Http())
+    with pytest.raises(RuntimeError, match="not retried"):
+        latest()
+    assert Http.calls == 1
+    src = Path(M.__file__).read_text(encoding="utf-8")
+    assert "_quote_fn(S.APPROVED_SETTINGS.symbol, retry_on_rate_limit=False)" in src[src.index("def rehearse()"):]
+    assert "quote_fn=_quote_fn(S.APPROVED_SETTINGS.symbol), restart=restart" in src     # session unchanged
