@@ -1441,3 +1441,28 @@ Only the Playwright line still holds.]**
 - `exchange_calendars` emits a pandas 3.1 deprecation warning internally (harmless today).
 - Project lives in OneDrive; `.venv` sync can be slow or lock files.
 - The bars API does not echo which feed served the data; the record notes "request accepted".
+
+## Session 2026-11-19: dry run PASS, streak 2 of 5 (read from stored records after 18:00 ET)
+
+Read only from records: the city server's operations snapshot, the stored report file, and the monitoring report and
+events.
+
+- **Dry run:** PASS, reasons none.
+  - Run 20261119T133313Z-23336 started 08:33:13 ET (ON_TIME), fingerprint `6cc6999855edd4f1`, operations code committed
+    (`60a15d2`).
+  - 09:25 final pre-open check: all 10 passed. Clock skew 0.24 s, calendar agreement, account ACTIVE and unblocked,
+    exposure VERIFIED_NONE (account ref df0ca3cbd37a).
+  - 385 of 385 decision minutes recorded, 0 allowed; 14 clock checks all OK; no heartbeat gaps.
+  - Report stored 16:20 ET.
+- **Acceptance:** current streak 2 of 5 (11-18, 11-19); accepted false.
+- **Monitoring:** report finalized at 16:45 ET (version 1); 0 access failures; no open incident.
+  - SPY 390 of 390 minutes. QQQ and IWM 388 of 390: 2 minutes each where SIP had a bar and IEX had none, which the
+    re-fetch confirms (no IEX trades, not lost data).
+  - **Worker restart:** at 09:49:15 ET the worker crashed on `OperationalError: database is locked`. The supervisor
+    relaunched it at 09:49:18, and the 09:49:24 poll received the pending bars; no minute was lost.
+  - Cause of the lock: not recorded. OneDrive syncing `monitor.sqlite` is a candidate, not confirmed. The same error
+    appeared on 2026-11-15.
+- **Paper rehearsal:** a second after-hours run exists (2026-11-18 21:50 ET). It PASSED with quote freshness UNASSESSED
+  (market closed) and counted 6 requests (5 paper host, 1 data host, 0 failed): the corrected accounting, confirmed.
+  **The market-hours rehearsal (5 s quote freshness) is PENDING**; no run between 10:00 and 11:30 ET exists. It is left
+  for the next session.
