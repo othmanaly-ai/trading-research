@@ -1369,6 +1369,30 @@ still not in code (item 17), and no written authorization exists (S6).
   - SIP and IEX signal bars inside a 624-request, 102 MB, $0 bound.
 - Full suite 807 passed; fingerprint `6cc6999855edd4f1`.
 
+## 2026-11-18 21:10 ET: first read-only paper rehearsal (owner, normal PowerShell): PASS, market closed
+
+Source: `%LOCALAPPDATA%\TradingProject\paper_rehearsal\rehearsal_20261119T021000Z.json`, read-only.
+**It changes no status:** acceptance stays 1 of 5, paper mechanics stays NOT RUN (no ledger exists), and nothing
+counts toward EX14 or EX15.
+
+| Check | Result |
+|---|---|
+| Overall | PASS (market closed); quote freshness **UNASSESSED** |
+| Paper host | `https://paper-api.alpaca.markets` |
+| Intended account | matched the owner-confirmed account (ref `df0ca3cbd37a`); ACTIVE, unblocked |
+| Broker clock | offset -0.066 s (round trip 0.086 s) |
+| Market state | CLOSED (next open 2026-11-19 09:30 ET) |
+| Exposure | no positions, no open orders |
+| Comparison | **flat-account comparison only.** No order has ever been sent, so no executed order was reconciled |
+| Quote (information only) | IEX SPY quote stamped 16:00:00 ET, bid 711.43 / ask 755.52, 18,601 s old. An after-hours single-exchange quote; never judged against the 5 s limit |
+| Requests | **6 actual**: 5 paper-host GETs (all counted) plus 1 data-host quote GET that the report did **not** count. That accounting gap is now fixed: one log and one bound cover both hosts, failed attempts included, with the outcome of each |
+
+Follow-up fixes (offline, tested; the rehearsal was not re-run):
+- request accounting across both hosts;
+- "UNASSESSED (market closed)" for quote freshness;
+- the flat-account comparison named and scoped separately from a session-ledger comparison, which itself never
+  re-verifies fills.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

@@ -4,7 +4,7 @@ What it checks, each with its evidence and one of five results:
   PASS          the check ran and the condition holds
   FAIL          the check ran and the condition does not hold (for example a wrong account or open exposure)
   UNAVAILABLE   the broker or data host could not be asked or did not answer usably (nothing is concluded)
-  MARKET CLOSED the check is only meaningful in the regular session (quote freshness); the quote is still shown
+  UNASSESSED (market closed)  quote freshness is judged only in the regular session; the quote is still shown
   NOT RUN       an earlier result made this check meaningless (for example no clock: quote age cannot be measured)
 
 Checks: paper host; intended account identity (owner-confirmed reference), ACTIVE and unblocked; broker clock and its
@@ -34,26 +34,52 @@ from trading.paper_adapter import quotes as QT
 from trading.paper_adapter.alpaca_orders import (AlpacaPaperOrderAdapter, BrokerUnavailable, LocallyRefused,
                                                  MalformedBrokerData)
 
-PASS, FAIL, UNAVAILABLE, MARKET_CLOSED, NOT_RUN = "PASS", "FAIL", "UNAVAILABLE", "MARKET CLOSED", "NOT RUN"
+PASS, FAIL, UNAVAILABLE, NOT_RUN = "PASS", "FAIL", "UNAVAILABLE", "NOT RUN"
+MARKET_CLOSED = "UNASSESSED (market closed)"     # quote freshness is never judged outside the regular session
 MAX_REQUESTS = 12
 LABEL = ("READ-ONLY PAPER REHEARSAL · GET requests only · no order sent, cancelled or changed · "
          "NOT an order-mechanics test")
 
 
 class GetOnly:
-    """Wraps a transport: GET passes through (counted, bounded); every other method is refused locally."""
+    """Wraps a transport: GET passes through; every other method is refused locally. One request log and one bound
+    cover BOTH hosts: paper-host GETs made here, and data-host attempts made through `data_attempt`. Every attempt is
+    logged before it is made, so a failed attempt is counted too, with its outcome."""
 
     def __init__(self, inner, max_requests: int = MAX_REQUESTS):
         self.inner, self.max_requests, self.calls = inner, max_requests, []
         self.host = getattr(inner, "host", None)
 
+    def _start(self, host: str, path: str) -> dict:
+        if len(self.calls) >= self.max_requests:
+            raise LocallyRefused(f"REHEARSAL REQUEST BOUND ({self.max_requests}) reached: {path} not requested")
+        rec = {"host": host, "method": "GET", "path": path, "outcome": "attempted (no answer recorded)"}
+        self.calls.append(rec)
+        return rec
+
     def request(self, method: str, path: str, params: dict | None = None, body: dict | None = None):
         if method != "GET" or body is not None:
             raise LocallyRefused(f"REHEARSAL IS READ-ONLY: {method} {path} refused before the transport")
-        if len(self.calls) >= self.max_requests:
-            raise LocallyRefused(f"REHEARSAL REQUEST BOUND ({self.max_requests}) reached: {path} not requested")
-        self.calls.append(path)
-        return self.inner.request("GET", path, params=params)
+        rec = self._start("paper", path)
+        try:
+            status, js = self.inner.request("GET", path, params=params)
+        except Exception as exc:
+            rec["outcome"] = f"failed: {type(exc).__name__}"
+            raise
+        rec["outcome"] = f"HTTP {status}"
+        return status, js
+
+    def data_attempt(self, fn, path: str):
+        """One data-host GET through `fn`. The launcher's read-only client makes exactly one HTTP attempt per call (no
+        rate-limit retry), so one call is one request. Counted against the same bound."""
+        rec = self._start("data", path)
+        try:
+            out = fn()
+        except Exception as exc:
+            rec["outcome"] = f"failed: {type(exc).__name__}"
+            raise
+        rec["outcome"] = "answered" if out is not None else "answered (no quote record)"
+        return out
 
 
 def _item(check: str, result: str, evidence: str, **kw) -> dict:
@@ -105,8 +131,9 @@ def rehearse(transport, *, now_fn, intended=None, quote_fn=None, symbol: str = "
             clk_ev += f"; market state unavailable ({type(exc).__name__})"
     items.append(_item("broker clock and offset", UNAVAILABLE if clock_r else PASS, "; ".join(clock_r) or clk_ev,
                        offset_s=clock.offset_s))
-    items.append(_item("market state (regular session)", UNAVAILABLE if is_open is None else PASS,
-                       "unknown" if is_open is None else "OPEN" if is_open else "CLOSED", is_open=is_open))
+    items.append(_item("market state read from the broker clock", UNAVAILABLE if is_open is None else PASS,
+                       "unknown" if is_open is None else "OPEN: regular session in progress" if is_open
+                       else "CLOSED: no regular session in progress", is_open=is_open))
 
     adapter = AlpacaPaperOrderAdapter(t, guard=lambda: (_ for _ in ()).throw(PermissionError("rehearsal: read-only")))
     try:
@@ -124,22 +151,33 @@ def rehearse(transport, *, now_fn, intended=None, quote_fn=None, symbol: str = "
                            f"{len(broker_pos)} position(s), {len(broker_open)} open order(s)",
                            positions=broker_pos, open_orders=[o["client_order_id"] for o in broker_open]))
         exp_pos, exp_live, src = _local_expected(ledgers or [])
+        if ledgers:
+            cmp_name = "session-ledger exposure comparison (positions and open orders)"
+            scope = ("compares the positions and open orders the supervised-session ledgers expect with the broker's; "
+                     "it does not re-verify fills or order histories (the supervised session's reconciliation does)")
+        else:
+            cmp_name = "flat-account comparison (no executed orders exist to reconcile)"
+            scope = ("no order has ever been sent by this system, so there is no executed order to reconcile; this only "
+                     "confirms the broker account holds no positions and no open orders, as expected")
         disc = [f"position {s}: local {exp_pos.get(s, 0)}, broker {broker_exact.get(s, 0)}"
                 for s in sorted(set(exp_pos) | set(broker_exact)) if exp_pos.get(s, 0) != broker_exact.get(s, 0)]
         bro_ids = {o["client_order_id"] for o in broker_open}
         disc += [f"open order {c}: local LIVE, not open at the broker" for c in exp_live if c not in bro_ids]
         disc += [f"open order {c}: open at the broker, unknown locally" for c in sorted(bro_ids - set(exp_live))]
-        items.append(_item("local-versus-broker reconciliation", FAIL if disc else PASS,
-                           "; ".join(disc) or f"ledger and broker agree ({src})", local_source=src, discrepancies=disc))
+        items.append(_item(cmp_name, FAIL if disc else PASS,
+                           "; ".join(disc) or ("broker account flat, as expected" if not ledgers
+                                               else f"positions and open orders agree ({src})"),
+                           scope=scope, local_source=src, discrepancies=disc))
     else:
-        items.append(_item("local-versus-broker reconciliation", NOT_RUN, "broker exposure unavailable"))
+        items.append(_item("flat-account comparison" if not ledgers else "session-ledger exposure comparison",
+                           NOT_RUN, "broker exposure unavailable"))
 
     q_item = "quote validity and freshness"
     if quote_fn is None:
         items.append(_item(q_item, NOT_RUN, "no quote source configured"))
     else:
         try:
-            raw = quote_fn()
+            raw = t.data_attempt(quote_fn, f"/v2/stocks/{symbol}/quotes/latest?feed=iex (data host)")
         except Exception as exc:                     # data host unreachable or refused: not a FAIL of the quote
             raw, err = None, f"{type(exc).__name__}: {str(exc)[:160]}"
         else:
@@ -158,14 +196,16 @@ def rehearse(transport, *, now_fn, intended=None, quote_fn=None, symbol: str = "
             elif is_open is None:
                 res, ev = NOT_RUN, "market state unknown: freshness not judged"
             elif not is_open:
-                res, ev = MARKET_CLOSED, f"quote shown for information (age {age} s); freshness is judged only when open"
+                res, ev = MARKET_CLOSED, (f"freshness NOT ASSESSED: the market is closed (quote shown for information "
+                                          f"only, age {age} s; the {max_quote_age_s} s limit applies in the regular "
+                                          "session)")
             else:
                 res, ev = (FAIL if age_r else PASS), "; ".join(age_r) or f"valid, {age} s old (maximum {max_quote_age_s} s)"
             items.append(_item(q_item, res, ev, quote=shown, age_s=age))
 
     results = [i["result"] for i in items]
     overall = (FAIL if FAIL in results else UNAVAILABLE if UNAVAILABLE in results else
-               "PASS (market closed: quote freshness not judged)" if MARKET_CLOSED in results else
+               "PASS (market closed: quote freshness UNASSESSED)" if MARKET_CLOSED in results else
                "PASS" if all(r == PASS for r in results) else "INCOMPLETE")
     return {"label": LABEL, "started_utc": started.isoformat(timespec="seconds"),
             "finished_utc": now_fn().astimezone(timezone.utc).isoformat(timespec="seconds"),
@@ -177,7 +217,9 @@ def rehearse(transport, *, now_fn, intended=None, quote_fn=None, symbol: str = "
                                       "authorization file say.",
                 "settings_status_not_relied_on": "orders are ALSO currently blocked by settings (submission disabled, "
                                                  "no authorization); the rehearsal does not depend on that"},
-            "requests": {"count": len(t.calls), "bound": t.max_requests,
-                                                             "paths": t.calls, "methods": "GET only"},
+            "requests": {"count": len(t.calls), "bound": t.max_requests, "methods": "GET only",
+                         "paper_host": sum(c["host"] == "paper" for c in t.calls),
+                         "data_host": sum(c["host"] == "data" for c in t.calls),
+                         "failed": sum(c["outcome"].startswith("failed") for c in t.calls), "log": t.calls},
             "not_evidence_of": ["order submission, acknowledgement, fills, protection or cancellation (no order exists)",
                                 "Milestone 1 acceptance", "any strategy's performance"]}

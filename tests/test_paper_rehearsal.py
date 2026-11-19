@@ -15,6 +15,8 @@ from trading.paper_adapter.alpaca_orders import LocallyRefused
 NOW = datetime(2030, 6, 3, 15, 0, 0, tzinfo=timezone.utc)
 ACCT = "synthetic-account-1"
 REF = intended_account.account_ref(ACCT)
+FLAT = "flat-account comparison (no executed orders exist to reconcile)"
+LEDGER = "session-ledger exposure comparison (positions and open orders)"
 
 
 class Fake:
@@ -60,7 +62,7 @@ def test_market_closed_flat_account_passes_without_judging_the_quote():
     rep = run(t)
     assert rep["overall"].startswith("PASS (market closed")
     assert by(rep)["quote validity and freshness"]["result"] == R.MARKET_CLOSED
-    assert by(rep)["local-versus-broker reconciliation"]["result"] == R.PASS
+    assert by(rep)[FLAT]["result"] == R.PASS
     assert all(m == "GET" for m, _ in t.sent) and len(t.sent) <= R.MAX_REQUESTS
     assert "NOT an order-mechanics test" in rep["label"]
 
@@ -97,7 +99,7 @@ def test_unexpected_exposure_fails_and_is_reconciled_against_a_flat_local_side()
              orders=[{"client_order_id": "manual-1", "symbol": "SPY", "side": "sell", "qty": "3", "status": "new"}])
     rep = run(t)
     assert by(rep)["positions and open orders"]["result"] == R.FAIL
-    d = by(rep)["local-versus-broker reconciliation"]["discrepancies"]
+    d = by(rep)[FLAT]["discrepancies"]
     assert any("position SPY" in x for x in d) and any("manual-1" in x for x in d)
 
 
@@ -107,9 +109,9 @@ def test_session_ledger_exposure_is_matched_read_only():
     t = Fake(positions=[{"symbol": "SYN", "qty": "20"}],
              orders=[{"client_order_id": stop, "symbol": "SYN", "side": "sell", "qty": "20", "status": "new"}])
     rep = run(t, ledgers=[events])
-    assert by(rep)["local-versus-broker reconciliation"]["result"] == R.PASS
+    assert by(rep)[LEDGER]["result"] == R.PASS
     rep = run(Fake(), ledgers=[events])                # broker flat, ledger expects exposure
-    assert by(rep)["local-versus-broker reconciliation"]["result"] == R.FAIL
+    assert by(rep)[LEDGER]["result"] == R.FAIL
 
 
 def test_get_only_refuses_writes_before_the_transport_and_is_bounded():
@@ -179,7 +181,7 @@ def test_launcher_write_gate_refuses_even_with_flags_and_never_reaches_the_netwo
 def test_malformed_broker_quantities_are_unavailable_not_a_pass_or_a_crash():
     rep = run(Fake(positions=[{"symbol": "SPY", "qty": "not-a-number"}]))
     assert by(rep)["positions and open orders"]["result"] == R.UNAVAILABLE
-    assert by(rep)["local-versus-broker reconciliation"]["result"] == R.NOT_RUN
+    assert by(rep)["flat-account comparison"]["result"] == R.NOT_RUN
     rep = run(Fake(fail={"/v2/positions"}))
     assert by(rep)["positions and open orders"]["result"] == R.UNAVAILABLE
 
@@ -243,3 +245,37 @@ def test_rehearsal_quote_makes_one_attempt_even_when_rate_limited(monkeypatch):
     src = Path(M.__file__).read_text(encoding="utf-8")
     assert "_quote_fn(S.APPROVED_SETTINGS.symbol, retry_on_rate_limit=False)" in src[src.index("def rehearse()"):]
     assert "quote_fn=_quote_fn(S.APPROVED_SETTINGS.symbol), restart=restart" in src     # session unchanged
+
+
+def test_request_accounting_covers_both_hosts_and_failed_attempts():
+    t = Fake(is_open=True)
+    rep = run(t)
+    r = rep["requests"]
+    assert (r["paper_host"], r["data_host"], r["count"], r["failed"]) == (5, 1, 6, 0)
+    assert [c["host"] for c in r["log"]].count("data") == 1 and r["log"][-1]["outcome"] == "answered"
+    assert all(c["method"] == "GET" for c in r["log"])
+
+    def down():
+        raise ConnectionError("data host unreachable")
+    rep = run(Fake(is_open=True, fail={"/v2/clock"}), quote_fn=down)
+    r = rep["requests"]
+    assert r["failed"] == 2 and r["data_host"] == 1                 # a failed clock GET and a failed quote attempt
+    assert {c["outcome"] for c in r["log"] if c["outcome"].startswith("failed")} == {"failed: TimeoutError",
+                                                                                     "failed: ConnectionError"}
+
+
+def test_the_bound_covers_data_host_attempts():
+    g = R.GetOnly(Fake(), max_requests=1)
+    g.request("GET", "/v2/clock")
+    with pytest.raises(LocallyRefused):
+        g.data_attempt(lambda: {"t": "x"}, "/v2/stocks/SPY/quotes/latest")
+    assert [c["host"] for c in g.calls] == ["paper"]
+
+
+def test_closed_market_freshness_is_unassessed_and_the_flat_check_is_not_order_reconciliation():
+    rep = run(Fake(is_open=False))
+    q = by(rep)["quote validity and freshness"]
+    assert q["result"] == "UNASSESSED (market closed)" and "NOT ASSESSED" in q["evidence"]
+    assert rep["overall"] == "PASS (market closed: quote freshness UNASSESSED)"
+    assert "no executed order to reconcile" in by(rep)[FLAT]["scope"]
+    assert "CLOSED" in by(rep)["market state read from the broker clock"]["evidence"]
