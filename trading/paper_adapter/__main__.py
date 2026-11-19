@@ -4,6 +4,14 @@
     python -m trading.paper_adapter observe    # read-only: poll and reconcile an existing session's records, and
                                                # keep doing so until flat is verified or you press Ctrl+C
     python -m trading.paper_adapter run        # the scripted session; refused unless EVERY gate passes
+    python -m trading.paper_adapter rehearse   # read-only rehearsal: one bounded pass of GET requests; no ledger,
+                                               # no order; NOT an order-mechanics test (trading/paper_adapter/rehearsal.py)
+
+INTERFACE HAZARD (documented 2026-11-18; behaviour deliberately unchanged): `observe` is session RECOVERY, not a
+rehearsal. It opens today's session ledger and creates it if absent (a session_start record via GET /v2/account), and
+it builds the write-capable transport (writes still pass the session's write gate). Run before a real session, it
+leaves a ledger for that date, so `run` would then refuse that date and the readiness view would show a PAPER record.
+Use `rehearse` for read-only checks; use `observe` only to recover a session that has already started.
 
 Nothing here creates the authorization, records owner settings, or relaxes a check. `run` and `observe` refuse inside a
 packaged app (for example a Claude desktop terminal), where Windows would show an app-private copy of the kill switch.
@@ -111,6 +119,41 @@ def check() -> dict:
                     "Milestone 1 acceptance before anything is sent"}
 
 
+REHEARSAL_SUBDIR = "paper_rehearsal"      # never the session records folder: a rehearsal is not a session
+
+
+def _refuse_write() -> None:
+    raise PermissionError("rehearsal: read-only (no write is ever allowed)")
+
+
+def rehearse() -> dict:
+    """Read-only rehearsal against the paper account. GET only (twice enforced), bounded, no ledger, no loop."""
+    import sqlite3
+    _refuse_inside_packaged_app()
+    from trading.paper_adapter import rehearsal as R
+    from trading.paper_adapter.transport import PaperHttpTransport
+    records = _records_dir()
+    ledgers = []
+    for f in sorted(records.glob("*.sqlite")) if records.is_dir() else []:    # opened read-only; never created here
+        db = sqlite3.connect(f"{f.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+        db.row_factory = sqlite3.Row
+        try:
+            ledgers.append([dict(r) | {"payload": json.loads(r["payload_json"])}
+                            for r in db.execute("SELECT * FROM events ORDER BY seq")])
+        finally:
+            db.close()
+    out = R.rehearse(PaperHttpTransport(write_gate=_refuse_write), now_fn=lambda: datetime.now(timezone.utc),
+                     intended=intended_account.load(), quote_fn=_quote_fn(S.APPROVED_SETTINGS.symbol),
+                     symbol=S.APPROVED_SETTINGS.symbol, max_quote_age_s=S.APPROVED_SETTINGS.max_quote_age_seconds,
+                     ledgers=ledgers)
+    d = records.parent / REHEARSAL_SUBDIR
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"rehearsal_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
+    path.write_text(json.dumps(out, indent=1, default=str), encoding="utf-8")
+    out["saved_to"] = str(path)
+    return out
+
+
 def _session(restart: bool) -> S.SupervisedPaperSession:
     _refuse_inside_packaged_app()
     from trading.paper_adapter.transport import PaperHttpTransport
@@ -133,15 +176,19 @@ def _session(restart: bool) -> S.SupervisedPaperSession:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m trading.paper_adapter", description=__doc__.split("\n\n")[0])
-    ap.add_argument("cmd", choices=["check", "observe", "run"])
+    ap.add_argument("cmd", choices=["check", "observe", "run", "rehearse"])
     a = ap.parse_args(argv)
     if a.cmd == "check":
         out = check()
+    elif a.cmd == "rehearse":                 # read-only; GET only; one bounded pass; no ledger
+        out = rehearse()
     elif a.cmd == "observe":                  # read-only; keeps observing until flat is verified or Ctrl+C
         out = _session(restart=True).run()
     else:
         out = _session(restart=False).run()
     print(json.dumps(out, indent=1, default=str))
+    if a.cmd == "rehearse":
+        return 0 if str(out.get("overall", "")).startswith("PASS") else 1
     return 0 if a.cmd != "run" or str(out.get("status", "")).startswith("COMPLETE") else 1
 
 

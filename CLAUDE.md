@@ -154,6 +154,9 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
   change them without a new owner decision. They authorize nothing: the test date, window, expiry and authorization
   file stay the owner's, and simulations that pass no policy use `policy.UNSET`.
 
+- Read-only rehearsal (`python -m trading.paper_adapter rehearse`, `paper_adapter/rehearsal.py`): GET only (wrapper
+  plus refusing write gate), at most 12 requests, no ledger, output in `%LOCALAPPDATA%\TradingProject\paper_rehearsal`.
+  The owner runs it from normal PowerShell. It is never an order-mechanics test and never writes to `paper_mechanics`.
 - Paper test readiness panel (`/api/paper-readiness`, `trading/dashboard/paper_readiness.py`, `execution_lab/order_path.py`;
   see `docs/EXECUTION_LAB.md`): records only. Keep SIMULATION and PAPER order paths separate; a stage without a recorded
   event is NOT REACHED, an unknown outcome is UNCERTAIN. Runner settings live in `execution_lab/paper_test_settings.py`.
