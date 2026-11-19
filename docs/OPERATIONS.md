@@ -193,6 +193,9 @@ Prefix each with `.venv\Scripts\` when running from PowerShell.
 
 ## Persistent background operation: PROPOSED, not installed
 
+**Superseded for the morning start by `docs/STARTUP_RELIABILITY_PROPOSAL.md` (O2, O3; section 10 is the approval
+request). Recovery steps: `docs/RECOVERY_GUIDE.md`.**
+
 **What it would solve:** both of today's outages (10:24 and 13:00 ET) were the city server process
 ending while Windows kept running. The worker and its supervision depend on that one process staying
 alive. The cause of the ending is not recorded (see PROGRESS.md, 2026-11-09).

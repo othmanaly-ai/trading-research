@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!-- PROPOSAL O2 (docs/STARTUP_RELIABILITY_PROPOSAL.md). NOT REGISTERED. Register only after the owner approves O2,
+     and only after O3 (the paths below are C:\TradingProject). The principal is the account that registers it
+     (OTHMAN\othma), only while that account is logged on (InteractiveToken), without administrator rights. -->
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>TradingProject: python -m trading.startup --scheduled. Reuses healthy processes; never kills or restarts. On a session day it launches nothing at or after 09:25 ET (check only). Log: %LOCALAPPDATA%\TradingProject\startup. Exit 0 READY, 1 NOT READY, 2 refused, 3 outside the start window.</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>2026-11-23T08:30:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByWeek><WeeksInterval>1</WeeksInterval><DaysOfWeek><Monday/><Tuesday/><Wednesday/><Thursday/><Friday/></DaysOfWeek></ScheduleByWeek>
+    </CalendarTrigger>
+    <CalendarTrigger>
+      <StartBoundary>2026-11-23T09:05:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByWeek><WeeksInterval>1</WeeksInterval><DaysOfWeek><Monday/><Tuesday/><Wednesday/><Thursday/><Friday/></DaysOfWeek></ScheduleByWeek>
+    </CalendarTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <WakeToRun>false</WakeToRun>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <ExecutionTimeLimit>PT20M</ExecutionTimeLimit>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>C:\TradingProject\.venv\Scripts\python.exe</Command>
+      <Arguments>-m trading.startup --scheduled</Arguments>
+      <WorkingDirectory>C:\TradingProject</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>

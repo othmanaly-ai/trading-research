@@ -1393,6 +1393,21 @@ Follow-up fixes (offline, tested; the rehearsal was not re-run):
 - the flat-account comparison named and scoped separately from a session-ledger comparison, which itself never
   re-verifies fills.
 
+## Reliability package: PROPOSED, validated in scratch only (2026-11-18 evening)
+
+Extends `docs/STARTUP_RELIABILITY_PROPOSAL.md`; it is not a new plan. Sections 9 and 10 hold the validation and the
+single approval request. **Nothing is installed, moved or restarted, and no power setting was changed.**
+
+| Item | State |
+|---|---|
+| `trading/startup.py --scheduled`: start window (no launch at or after 09:25 ET on a session day: check only, exit 3), log under `%LOCALAPPDATA%\TradingProject\startup`, log opened in Notepad on failure | implemented, tested offline; the plain start-up is unchanged |
+| `ops/morning_startup.xml` (task definition) | written and tested; **not registered** |
+| `ops/snapshot_backup.py` (backup-API snapshot, write-then-rename, 14-day retention) | implemented, tested; run once against the live databases into a scratch folder: 5 of 5 `ok` |
+| Move rehearsal into a scratch folder | manifest, git, `fsck`, databases, fingerprint `6cc6999855edd4f1` and rename rollback all verified; package install not run (a download) |
+| `docs/RECOVERY_GUIDE.md` | written. Part A covers monitoring and the dry run now; Part B covers future authorized paper sessions and is not authorized |
+
+The fingerprint, acceptance rules, records and disabled orders are unchanged.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

@@ -188,12 +188,96 @@ def run(port: int = PORT, *, check_only: bool = False, probe_server=None, launch
     return 0
 
 
+# ---- Scheduled start (proposal O2; used only if the owner registers the task) ------------------------------------
+# Exit codes, as Task Scheduler's "Last Run Result" shows them: 0 READY, 1 NOT READY, 2 refused (inside a packaged
+# app), 3 outside the start window (check only; nothing was started).
+OUTSIDE_WINDOW = 3
+REFUSED = 2
+STARTUP_LOG_SUBDIR = "startup"
+
+
+def scheduled_start_allowed(now) -> tuple[bool, str]:
+    """May a SCHEDULED start launch anything now? On a session day only before the final pre-open check (09:25 ET):
+    a later launch would add a run to that session date and could change its classification (late start, crash,
+    run after the close). A late start stays the owner's manual choice. Non-session days: the runner is never
+    started there anyway (it is not required), so only the server and monitor may start."""
+    from trading.operations import schedule as osc
+    plan = osc.plan_for(osc.et_date(now))
+    if not plan.trading_day:
+        return True, f"{plan.date}: no session (the dry-run runner is not started on such days)"
+    cut = plan.final_check_utc.astimezone(osc.ET)
+    if now < plan.final_check_utc:
+        return True, f"{plan.date}: before the final pre-open check at {cut:%H:%M} ET"
+    return False, (f"{plan.date}: at or after the final pre-open check ({cut:%H:%M} ET). A scheduled start never "
+                   "launches anything this late, so it cannot add a run to this session date; CHECK ONLY. "
+                   "Starting late is your manual choice: python -m trading.startup")
+
+
+class _Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, s):
+        for st in self.streams:
+            st.write(s)
+        return len(s)
+
+    def flush(self):
+        for st in self.streams:
+            st.flush()
+
+
+def open_log_window(path: Path) -> None:
+    """Make a failure visible on the desktop without any paid or network alert: open the log in Notepad."""
+    subprocess.Popen(["notepad.exe", str(path)], close_fds=True)
+
+
+def scheduled(port: int = PORT, *, now_fn=None, run_fn=None, open_fn=open_log_window, log_dir=None,
+              virt_fn=None) -> int:
+    """The scheduled entry point: the same start-up, guarded by the start window, logged to
+    %LOCALAPPDATA%\\TradingProject\\startup\\startup_<ET date>.log, and on any non-zero result the log opens."""
+    import contextlib
+    from trading.operations import paths
+    from trading.operations import schedule as osc
+    now_fn = now_fn or (lambda: datetime.now(timezone.utc))
+    run_fn = run_fn or run
+    problem = (virt_fn or paths.virtualization_problem)()
+    if problem:
+        print(f"REFUSED: {problem}", flush=True)
+        return REFUSED
+    now = now_fn()
+    folder = Path(log_dir) if log_dir else paths.runtime_dir().parent / STARTUP_LOG_SUBDIR
+    folder.mkdir(parents=True, exist_ok=True)
+    log = folder / f"startup_{osc.et_date(now)}.log"
+    allowed, why = scheduled_start_allowed(now)
+    with open(log, "a", encoding="utf-8") as fh, contextlib.redirect_stdout(_Tee(sys.stdout, fh)):
+        print(f"\n===== SCHEDULED START {now.astimezone(osc.ET):%Y-%m-%d %H:%M:%S} ET · "
+              f"{'start allowed' if allowed else 'CHECK ONLY'}: {why}", flush=True)
+        rc = run_fn(port, check_only=not allowed)
+        rc = rc if allowed else OUTSIDE_WINDOW
+        meaning = {0: "READY", 1: "NOT READY", OUTSIDE_WINDOW: "outside the start window: nothing started"}
+        print(f"===== exit code {rc} ({meaning.get(rc, rc)})", flush=True)
+    if rc != 0:
+        try:
+            open_fn(log)
+        except OSError as exc:
+            print(f"could not open the log window ({type(exc).__name__}); the log is {log}", flush=True)
+    return rc
+
+
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="python -m trading.startup", description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--check-only", action="store_true", help="report only; start nothing")
+    ap.add_argument("--scheduled", action="store_true",
+                    help="Task Scheduler entry: start only before 09:25 ET on a session day (else check only), "
+                         "log to %%LOCALAPPDATA%%\\TradingProject\\startup, open the log on any failure")
     a = ap.parse_args(argv)
+    if a.scheduled:
+        if a.check_only:
+            ap.error("--scheduled decides check-only itself from the start window")
+        return scheduled(a.port)
     return run(a.port, check_only=a.check_only)
 
 
