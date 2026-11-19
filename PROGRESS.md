@@ -1416,8 +1416,11 @@ The fingerprint, acceptance rules, records and disabled orders are unchanged.
   unreadable means STOP) and `startup --window-check-at` (live start-window check that starts nothing).
 - **Found while validating:** a test-isolation race. A test server's supervisor thread could take one more step after
   the test's temporary paths were restored, and write to the project's real monitoring database. It was seen only in
-  a scratch copy, as one synthetic `heartbeat_stale` incident. The production database shows no test traces. Fixed in
-  `tests/conftest.py`: teardown waits for every supervisor thread to stop. No production code changed.
+  a scratch copy, as one synthetic `heartbeat_stale` incident. A read-only inspection of the production database found
+  no identifiable test contamination: no test server runs and no synthetic or test-labelled events. It **cannot rule
+  out** readiness writes that would look ordinary (a leaked step evaluates the real store and records what the
+  server's own supervisor would record). Existing records are preserved; no suspected row was deleted or changed.
+  Fixed in `tests/conftest.py`: teardown waits for every supervisor thread to stop. No production code changed.
 - **Not yet done:** the move itself.
 
 ## Missing (written 2026-11-03)
