@@ -27,4 +27,11 @@ def _isolate_monitor(tmp_path, monkeypatch):
         launched.append(cmd)
         return 40000 + len(launched)
     monkeypatch.setattr(control, "SPAWN", fake_spawn)
-    return launched
+    yield launched
+    # A test server's supervisor thread re-reads DB_PATH on every loop step. If it were still mid-step when the paths
+    # above are restored, its next step would use the REAL monitoring database (seen 2026-11-18: a synthetic copy's
+    # database received a heartbeat_stale incident when the suite ended). Wait for every supervisor to stop first.
+    import threading
+    for t in [t for t in threading.enumerate() if t.name == "monitor-supervisor"]:
+        t.join(timeout=60)
+        assert not t.is_alive(), "a monitor supervisor thread did not stop; set its stop event before teardown"

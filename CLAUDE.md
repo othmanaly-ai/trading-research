@@ -93,9 +93,9 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
   inside a packaged app Windows redirects `%LOCALAPPDATA%` to a private copy (see `docs/OPERATIONS.md`). The operations CLI
   refuses there. A live runner process is not progress: readiness needs its run in the records.
 - Daily start: `python -m trading.startup` (reuses healthy processes; never kills or restarts). `--scheduled` is the
-  proposed Task Scheduler entry (never launches at or after 09:25 ET on a session day); `ops/morning_startup.xml` and
-  the move out of OneDrive (`docs/STARTUP_RELIABILITY_PROPOSAL.md`) are NOT approved: never register the task or move
-  the project without the owner. Recovery: `docs/RECOVERY_GUIDE.md`. Monitoring report
+  proposed Task Scheduler entry (never launches at or after 09:25 ET on a session day); the move and task are
+  owner-APPROVED for Sat 2026-11-21 only, run BY THE OWNER from `docs/MIGRATION_RUNBOOK_2026-11-21.md` checkpoint by
+  checkpoint; never register the task or move the project yourself. Recovery: `docs/RECOVERY_GUIDE.md`. Monitoring report
   corrections are amend-only (`python -m trading.monitor correct-reports`); never edit stored report versions.
 
 ## Model reviewer (automated second review)

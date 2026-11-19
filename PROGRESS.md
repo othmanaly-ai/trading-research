@@ -1408,6 +1408,18 @@ single approval request. **Nothing is installed, moved or restarted, and no powe
 
 The fingerprint, acceptance rules, records and disabled orders are unchanged.
 
+**Approved 2026-11-18 (owner):**
+- **What:** the move and task registration for Saturday 2026-11-21 after 10:00 ET, with eight checkpoints.
+- **Runbook:** `docs/MIGRATION_RUNBOOK_2026-11-21.md`, owner-run in normal PowerShell; each checkpoint is reported to
+  Claude.
+- **Added for it:** `ops/migration_check.py` (cloud-only, manifest, compare and verify checks; never prints secrets;
+  unreadable means STOP) and `startup --window-check-at` (live start-window check that starts nothing).
+- **Found while validating:** a test-isolation race. A test server's supervisor thread could take one more step after
+  the test's temporary paths were restored, and write to the project's real monitoring database. It was seen only in
+  a scratch copy, as one synthetic `heartbeat_stale` incident. The production database shows no test traces. Fixed in
+  `tests/conftest.py`: teardown waits for every supervisor thread to stop. No production code changed.
+- **Not yet done:** the move itself.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

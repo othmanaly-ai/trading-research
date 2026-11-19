@@ -356,6 +356,8 @@ These are steps of the approved window, each with its own check in 4.1 step 8.
 
 ## 10. Approval request (one decision: O3 then O2, Saturday 2026-11-21)
 
+**APPROVED by the owner on 2026-11-18** for Saturday 2026-11-21 after 10:00 ET, with eight checkpoints (download everything first, stop only confirmed processes, copy and keep the source, recreate from the locks, verify, start without duplicates, register and test the task, keep rollback). Maintenance only, not trading. The exact commands are in `docs/MIGRATION_RUNBOOK_2026-11-21.md`. Not yet carried out.
+
 **Approve (or decline) all of the following:**
 
 1. **Move (O3), Saturday 2026-11-21 after 10:00 ET, run by you in normal PowerShell** following 4.1. In order:

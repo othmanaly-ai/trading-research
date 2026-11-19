@@ -123,3 +123,17 @@ def test_task_definition_matches_the_proposal():
     assert ex.find("t:Arguments", ns).text == "-m trading.startup --scheduled"
     assert ex.find("t:WorkingDirectory", ns).text == r"C:\TradingProject"
     assert root.find("t:Actions", ns).get("Context") == "Author" and len(root.findall("t:Actions/t:Exec", ns)) == 1
+
+
+@pytest.mark.parametrize("at,code", [("2026-11-23T08:30:00-05:00", 0), ("2026-11-23T09:25:00-05:00", 3),
+                                     ("2026-11-23T16:05:00-05:00", 3), ("2026-11-21T10:00:00-05:00", 0)])
+def test_window_check_flag_decides_and_starts_nothing(at, code, monkeypatch, capsys):
+    monkeypatch.setattr(startup, "run", lambda *a, **k: pytest.fail("window check must not run the start-up"))
+    monkeypatch.setattr(startup, "scheduled", lambda *a, **k: pytest.fail("window check must not run the start-up"))
+    assert startup.main(["--window-check-at", at]) == code
+    assert "nothing started" in capsys.readouterr().out
+
+
+def test_window_check_needs_an_offset():
+    with pytest.raises(SystemExit):
+        startup.main(["--window-check-at", "2026-11-23T10:00:00"])

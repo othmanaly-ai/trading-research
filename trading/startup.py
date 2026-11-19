@@ -273,7 +273,17 @@ def main(argv=None) -> int:
     ap.add_argument("--scheduled", action="store_true",
                     help="Task Scheduler entry: start only before 09:25 ET on a session day (else check only), "
                          "log to %%LOCALAPPDATA%%\\TradingProject\\startup, open the log on any failure")
+    ap.add_argument("--window-check-at", metavar="ISO_TIME",
+                    help="print the scheduled start-window decision for this time (with offset, e.g. "
+                         "2026-11-23T10:00:00-05:00) and exit 0 (allowed) or 3 (check only); starts and reads nothing")
     a = ap.parse_args(argv)
+    if a.window_check_at:
+        t = datetime.fromisoformat(a.window_check_at)
+        if t.tzinfo is None:
+            ap.error("--window-check-at needs a UTC offset, for example -05:00")
+        allowed, why = scheduled_start_allowed(t.astimezone(timezone.utc))
+        print(f"WINDOW CHECK (nothing started): {'START ALLOWED' if allowed else 'CHECK ONLY (exit 3)'}: {why}")
+        return 0 if allowed else OUTSIDE_WINDOW
     if a.scheduled:
         if a.check_only:
             ap.error("--scheduled decides check-only itself from the start window")
