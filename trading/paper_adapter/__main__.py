@@ -31,7 +31,8 @@ def _records_dir() -> Path:
     base = os.environ.get("LOCALAPPDATA")
     if not base:
         raise SystemExit("LOCALAPPDATA is not set; refusing to place session records")
-    d = Path(base) / "TradingProject" / "paper_mechanics"
+    from trading.execution_lab.paper_test_settings import RECORDS_SUBDIR
+    d = Path(base) / "TradingProject" / RECORDS_SUBDIR
     check_outside_onedrive(d)
     return d
 

@@ -1286,6 +1286,32 @@ still not in code (item 17), and no written authorization exists (S6).
   outside-window or mismatched authorization (stop distance, quote age, entry cutoff, symbol, test-loss limit) sends
   nothing; the simulated script with the recorded values places the stop at 99.00 for a fill at 100.01.
 
+## 2026-11-18: paper test readiness and order path panel (records only; nothing enabled; nothing sent)
+
+- **Production start on 8765, diagnosed:** no start-up failure is recorded. The previous server run ended when the PC
+  was powered off (18:47 ET) and then shut down unexpectedly (19:01:59, Windows event log). The server was started again
+  from normal PowerShell at 19:12:45 ET and was serving when checked; it was not restarted or changed. If an error was
+  seen on screen, its text is still needed to diagnose it.
+- **Item 17:** applied and committed (`83ffede`); nothing remaining.
+- **Implemented and tested offline:** the Execution lab's "Paper test readiness and order path" panel
+  (`/api/paper-readiness[?scenario=sNN]`, `trading/dashboard/paper_readiness.py`, `trading/execution_lab/order_path.py`,
+  `dashboard/web/src/components/PaperReadinessPanel.tsx`). It composes existing records only: the operations snapshot
+  (acceptance, UNKNOWN when this process cannot see it), `execution_readiness` (account, authorization), the recorded
+  item-17 settings, and the release checklist's four stages. It folds ledger events into seven stages per order
+  (intent, checks, submission, acknowledgement, fills, protection, reconciliation), with times, event numbers, blocked
+  reasons, uncertain orders and the remaining exposure. SIMULATION (one synthetic scenario in memory) and PAPER
+  (supervised-session ledgers under `%LOCALAPPDATA%\TradingProject\paper_mechanics`, opened read-only) are separate
+  sections. With no ledger, it says: no paper session has run.
+- **Settings moved, not changed:** `TestSettings` / `APPROVED_SETTINGS` now live in
+  `trading/execution_lab/paper_test_settings.py`, so the city reads them without importing the paper adapter;
+  `paper_adapter/session.py` re-exports the same object.
+- **Tests:** `tests/test_paper_readiness.py` (13). Full suite: 793 passed + 1 boundary failure (fixed: `os.getenv` in
+  place of `os.environ` in the lab package), then 56 of 56 in the affected files. Fingerprint `6cc6999855edd4f1`.
+- **Verified in an isolated preview** (port 8771, `--read-only-preview`, a scratch copy of the code, snapshot copies of
+  the databases, an empty LOCALAPPDATA): the panel rendered, showing next blocker M1 UNKNOWN (isolated records), NO PAPER
+  SESSION and the s14 / s05 simulation paths; no console errors. The production server was not touched, so it shows the
+  panel only after a rebuild of `dashboard/web` and a restart outside a session.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real

@@ -18,6 +18,7 @@ Endpoints:
   GET  /api/depmap               read-only dependency-and-health map (declared / recorded / proposed)
   GET  /api/workflows            coordinator research workflows (tasks, evidence, report); read-only
   GET  /api/execution-lab[?scenario=s01..s12]  LOCAL EXECUTION SIMULATION (fake broker, synthetic; no orders exist)
+  GET  /api/paper-readiness[?scenario=sNN]     paper-test readiness and recorded order paths (records only; sends nothing)
   GET  /api/desk[?run=<trace run id>]  research desk: six departments, task states from records, Command Centre (read-only)
   GET  /api/desk-tracks                 scan board (no prices), research funnel, activity tape, readiness tracks
   GET  /api/connected[?scenario=s04]    connected desk: 8 responsibilities, typed edges, one record trace, one SIMULATION
@@ -552,6 +553,11 @@ def make_handler(ctrl: ReplayController, history_root: Path = HISTORY_DIR):
                 from trading.dashboard import execution_readiness
                 payload = xlab.api(parse_qs(urlparse(self.path).query).get("scenario", [None])[0])
                 return self._json(payload | {"readiness": execution_readiness.collect()})
+            if path == "/api/paper-readiness":
+                # read-only: acceptance, account, settings, stages, blockers; SIMULATION and PAPER order paths kept apart
+                from trading.dashboard import paper_readiness
+                sc = parse_qs(urlparse(self.path).query).get("scenario", [None])[0]
+                return self._json(paper_readiness.collect(sc))
             if path == "/api/desk":
                 from trading.dashboard import desk                   # read-only; runs nothing
                 run = parse_qs(urlparse(self.path).query).get("run", [None])[0]

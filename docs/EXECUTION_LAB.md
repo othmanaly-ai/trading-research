@@ -129,3 +129,22 @@ account ledger → city.
 - **Readiness (`trading/dashboard/execution_readiness.py`):** a supervised paper test stays NOT READY until each
   prerequisite has a record: dry-run acceptance, approved policies, an owner-confirmed intended account, safety
   controls tested against paper, an approved test plan, and a written authorization.
+
+## Paper test readiness and order path (2026-11-18, read-only)
+
+A panel at the top of the Execution lab (`GET /api/paper-readiness[?scenario=sNN]`, `trading/dashboard/paper_readiness.py`).
+It runs nothing, enables nothing and imports no order code.
+
+- **Prerequisites:** Milestone 1 acceptance from the operations snapshot (UNKNOWN when the process cannot see the
+  records; the authoritative count is `python -m trading.operations acceptance` in normal PowerShell), the intended
+  account and the authorization file (`execution_readiness`; a file that exists is never treated as validated), the
+  recorded item-17 settings with their sources, and the release checklist's four stages. The first outstanding item is
+  shown as the next blocker, with its evidence.
+- **Order paths** (`trading/execution_lab/order_path.py`): each order's ledger events folded into intent, checks,
+  submission, acknowledgement, fills, protection and reconciliation. A stage with no recorded event is NOT REACHED;
+  an unknown outcome is UNCERTAIN, never DONE; filled shares without an active stop are UNPROTECTED. Quantities and
+  exposure come from `ledger.derive()`.
+- **Two sources, never mixed:** SIMULATION (one synthetic scenario, computed in memory) and PAPER (supervised-session
+  ledgers in `%LOCALAPPDATA%\TradingProject\paper_mechanics`, opened read-only). Until a session runs, PAPER says that
+  no paper session has run.
+- Passing order mechanics shows order handling only; it does not establish that any strategy is profitable.

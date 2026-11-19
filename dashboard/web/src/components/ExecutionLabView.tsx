@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLiveJson } from "../useLiveJson";
+import PaperReadinessPanel from "./PaperReadinessPanel";
 import type { EdgeSpec, TowerSpec } from "./CityView";
 
 // LOCAL EXECUTION SIMULATION (trading/execution_lab via /api/execution-lab). Synthetic scenarios against an in-memory
@@ -51,7 +52,7 @@ interface Data {
   controls?: { control: string; status: string; evidence: string }[];
 }
 // Enforced by code (with named evidence) vs proposed, unset, missing or not connected: never inferred from a document.
-const CTRL_COL = (s: string) => s.startsWith("ENFORCED") ? "#14b8a6" : s.startsWith("PROPOSED") ? "#eab308" : "#ef4444";
+const CTRL_COL = (s: string) => s.startsWith("ENFORCED") ? "#14b8a6" : s.startsWith("RECORDED") ? "#38bdf8" : s.startsWith("PROPOSED") ? "#eab308" : "#ef4444";
 
 const STATE_COLOR: Record<string, number> = {
   CREATED: 0x64748b, VALIDATED: 0x64748b, SUBMISSION_PENDING: 0x38bdf8, ACCEPTED: 0x22d3ee, PARTIALLY_FILLED: 0xa78bfa,
@@ -72,7 +73,6 @@ const FUNCTIONS: { id: string; title: string; slot: [number, number]; kinds: str
   { id: "f_journal", title: "Journal (ledger)", slot: [-30, 18], kinds: ["mark", "process_start"] },
 ];
 const FN_OF: Record<string, string> = Object.fromEntries(FUNCTIONS.flatMap((f) => f.kinds.map((k) => [k, f.id])));
-const RCOL: Record<string, string> = { MET: "#14b8a6", "NOT MET": "#ef4444", "NOT GIVEN": "#ef4444", UNKNOWN: "#a855f7" };
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 const short = (id: string) => id.split(":").pop() ?? id;
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -203,25 +203,11 @@ export default function ExecutionLabView({ reducedMotion }: { reducedMotion: boo
         synthetic start equity {money(data.config.start_cash)} · stale-data threshold {data.config.max_data_age_s} s ({data.config.max_data_age_note}) ·
         session {data.config.session}</p>
 
-      <div className="desk-cc" aria-label="Paper-test readiness">
-        <h3>Supervised paper-order test: <span style={{ color: data.readiness?.overall === "NOT READY" ? "#ef4444" : "#eab308" }}>
-          {data.readiness?.overall ?? "UNKNOWN"}</span> <span className="small muted">derived from records; code or documents existing is not completion</span></h3>
+      <PaperReadinessPanel />
+
+      <div className="desk-cc" aria-label="Controls">
         <p className="small"><strong>{data.strategy_status}.</strong> Strategies may later hand versioned intents to this core
           (trading/execution_lab/intents.py); every strategy intent is refused until the owner approves one. {data.readiness?.real_money}</p>
-        {data.readiness && (<div className="scroll"><table className="q-table" aria-label="Readiness prerequisites">
-          <thead><tr><th>Prerequisite</th><th>Status</th><th>Evidence</th></tr></thead>
-          <tbody>{data.readiness.items.map((r) => (
-            <tr key={r.id}><td>{r.item}</td><td><strong style={{ color: RCOL[r.status] ?? "#eab308" }}>{r.status}</strong></td>
-              <td className="small">{r.evidence}</td></tr>))}
-            <tr><td>Paper order adapter</td><td><strong style={{ color: "#eab308" }}>{data.readiness.adapter.status}</strong></td>
-              <td className="small">{data.readiness.adapter.evidence}</td></tr></tbody>
-        </table></div>)}
-        <details><summary className="small">Approved execution policy: {data.approved_policy.filter((r) => r.status === "UNSET").length} of {data.approved_policy.length} fields UNSET</summary>
-          <div className="scroll"><table className="q-table" aria-label="Approved execution policy">
-            <thead><tr><th>Field</th><th>Decision</th><th>Meaning</th><th>Approved value</th></tr></thead>
-            <tbody>{data.approved_policy.map((r) => <tr key={r.field}><td><code>{r.field}</code></td><td>{r.decision}</td>
-              <td className="small">{r.meaning}</td><td><strong style={{ color: "#ef4444" }}>{r.status}</strong></td></tr>)}</tbody>
-          </table></div></details>
         {data.controls && (<details open><summary className="small">Controls: enforced by code vs proposed / unset (a proposed control is not an enforced control)</summary>
           <div className="scroll"><table className="q-table" aria-label="Controls">
             <thead><tr><th>Control</th><th>Status</th><th>Evidence</th></tr></thead>
@@ -418,7 +404,7 @@ export default function ExecutionLabView({ reducedMotion }: { reducedMotion: boo
         </table></div>
       </>)}
 
-      <h3>Execution-policy decisions still open (not chosen by the lab)</h3>
+      <h3>Execution-policy questions the lab raised <span className="small muted">the owner recorded values for A1-A6 and S1 on 2026-11-17 (item 17; see the readiness panel); the rest remain open</span></h3>
       <ul className="notes">{data.policy_gaps.map((g, k) => <li key={k} className="small">{g}</li>)}</ul>
     </section>
   );
