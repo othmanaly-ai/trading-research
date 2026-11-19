@@ -1312,6 +1312,13 @@ still not in code (item 17), and no written authorization exists (S6).
   SESSION and the s14 / s05 simulation paths; no console errors. The production server was not touched, so it shows the
   panel only after a rebuild of `dashboard/web` and a restart outside a session.
 
+## 2026-11-18: dry-run acceptance (authoritative, supplied by the owner)
+
+- `python -m trading.operations acceptance`, run by the owner in normal PowerShell: **2026-11-18 PASS; current streak
+  1 of 5; accepted false.** Fingerprint `6cc6999855edd4f1`. Four more consecutive PASS sessions are needed.
+- Verification of the panel milestone (`2a2db04`): full offline suite on the committed code, 794 passed, 0 failed
+  (exit 0). An earlier "793 passed + 1 failed" run preceded the boundary fix and is superseded. Fingerprint unchanged.
+
 ## Missing (written 2026-11-03)
 
 **[SUPERSEDED: see the current-status summary at the top. Alpaca access is verified, real
