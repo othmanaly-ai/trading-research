@@ -144,6 +144,15 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
 - `trading/monitor/evidence_trace.py`: one session from stored monitoring evidence through the existing checks to the stored
   report. Manual CLI only; reads a snapshot of the monitoring store, writes only `data/jobs/desk.sqlite`.
 
+## Market Intelligence (read-only, offline)
+
+- `trading/dashboard/market_intel.py` (`/api/market-intel`, Research desk "Market intelligence" tab; see
+  `docs/MARKET_INTELLIGENCE.md`). Macro Event Replay over stored `data/history` bars and the hand-entered fixture
+  `dashboard/macro_calendar.json`. Local files only. The feed comes from provenance. Development period only (files wholly
+  outside it are never opened; boundary rows filtered by timestamp first). Missing
+  minutes are shown, never filled. Spreads appear only with full quote coverage. Forecast/actual values stay blank
+  unless stored. No signals or results.
+
 ## Release checklist (read-only)
 
 - `docs/RELEASE_CHECKLIST.md`, `trading/dashboard/release_checklist.py` (`/api/release`, Command Centre). Four categories

@@ -21,6 +21,7 @@ Endpoints:
   GET  /api/paper-readiness[?scenario=sNN]     paper-test readiness and recorded order paths (records only; sends nothing)
   GET  /api/desk[?run=<trace run id>]  research desk: six departments, task states from records, Command Centre (read-only)
   GET  /api/desk-tracks                 scan board (no prices), research funnel, activity tape, readiness tracks
+  GET  /api/market-intel[?event=<id>]   Market Intelligence: Macro Event Replay over stored bars (local files only)
   GET  /api/connected[?scenario=s04]    connected desk: 8 responsibilities, typed edges, one record trace, one SIMULATION
   GET  /api/release                     release checklist: four separate categories + live boundary, statuses from records
   GET  /api/release/evidence?path=<p>   plain text of one evidence file named by the checklist (allowlist only)
@@ -565,6 +566,11 @@ def make_handler(ctrl: ReplayController, history_root: Path = HISTORY_DIR):
             if path == "/api/desk-tracks":
                 from trading.dashboard import tracks                   # read-only: scan board, funnel, tape, tracks
                 return self._json(tracks.collect())
+            if path == "/api/market-intel":
+                from trading.dashboard import market_intel             # HISTORICAL REPLAY of stored bars; local files only
+                ev = parse_qs(urlparse(self.path).query).get("event", [None])[0]
+                payload = market_intel.collect(event=ev)
+                return self._json(payload, 404 if payload["error"] else 200)
             if path == "/api/connected":
                 from trading.dashboard import connected                # read-only; composes desk, release, one simulation
                 sc = parse_qs(urlparse(self.path).query).get("scenario", [None])[0]

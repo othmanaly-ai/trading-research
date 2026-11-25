@@ -11,6 +11,7 @@ import { etTime } from "./Overview";
 const CityView = lazy(() => import("./CityView"));
 const ConnectedDeskView = lazy(() => import("./ConnectedDeskView"));
 const DeskTracksView = lazy(() => import("./DeskTracksView"));
+const MarketIntelView = lazy(() => import("./MarketIntelView"));
 
 interface Task {
   id: string; department: string; title: string; purpose: string; kind: string; handler: string; inputs: string[];
@@ -71,16 +72,22 @@ function State({ s }: { s: string }) {
 }
 
 export default function DeskView({ reducedMotion }: { reducedMotion: boolean }) {
-  const [deskMode, setDeskMode] = useState<"desk" | "connected" | "tracks">(() => {
+  const [deskMode, setDeskMode] = useState<"desk" | "connected" | "tracks" | "intel">(() => {
     const m = new URLSearchParams(window.location.search).get("desk");
-    return m === "connected" || m === "tracks" ? m : "desk";
+    return m === "connected" || m === "tracks" || m === "intel" ? m : "desk";
   });
   const tabs = (
     <div className="cd-tabs" role="tablist" aria-label="Research desk views">
       <button role="tab" aria-selected={deskMode === "desk"} onClick={() => setDeskMode("desk")}>Departments</button>
       <button role="tab" aria-selected={deskMode === "connected"} onClick={() => setDeskMode("connected")}>Connected desk</button>
       <button role="tab" aria-selected={deskMode === "tracks"} onClick={() => setDeskMode("tracks")}>Scan · funnel · tape</button>
+      <button role="tab" aria-selected={deskMode === "intel"} onClick={() => setDeskMode("intel")}>Market intelligence</button>
     </div>);
+  if (deskMode === "intel") return (
+    <section className="panel wide depmap desk" aria-label="Research desk">
+      <h2>Research desk</h2>{tabs}
+      <Suspense fallback={<p className="empty">Loading…</p>}><MarketIntelView /></Suspense>
+    </section>);
   if (deskMode === "tracks") return (
     <section className="panel wide depmap desk" aria-label="Research desk">
       <h2>Research desk</h2>{tabs}
