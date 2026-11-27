@@ -44,10 +44,13 @@ def _run(rd) -> int:
     faults = open(rd / progress.FAULTS_NAME, "a", encoding="utf-8")
 
     def echo(msg: str) -> None:
-        print(msg, flush=True)
-        try:
+        try:                                     # the log is written first and independently of the console
             log.write(f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} pid {os.getpid()} {msg}\n")
             log.flush()
+        except OSError:
+            pass
+        try:                                     # a lost or broken console must not stop the runner (2026-11-27)
+            print(msg, flush=True)
         except OSError:
             pass
 

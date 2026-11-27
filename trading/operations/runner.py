@@ -89,7 +89,10 @@ class Runner:
     def _event(self, level, kind, msg):
         self.store.event(self.run_id, self.d, self.now().isoformat(), level, kind, msg)
         if level in ("info", "warn", "error"):
-            self.echo(f"[{self.now().astimezone(sc.ET):%H:%M:%S} ET] {level.upper()} {msg}")
+            try:
+                self.echo(f"[{self.now().astimezone(sc.ET):%H:%M:%S} ET] {level.upper()} {msg}")
+            except OSError:                     # console output is best-effort; the record above is what counts (2026-11-27)
+                pass
 
     def _record_checks(self, stage, items):
         ts = self.now().isoformat()
@@ -259,7 +262,10 @@ class Runner:
                     self.records_ok = True
                 except sqlite3.Error as exc:            # records unavailable: no evidence, so no decisions
                     self.records_ok = False
-                    print(f"WARNING: records unavailable ({type(exc).__name__}: {exc}); retrying", file=sys.stderr)
+                    try:
+                        print(f"WARNING: records unavailable ({type(exc).__name__}: {exc}); retrying", file=sys.stderr)
+                    except OSError:
+                        pass
                     self.sleep(5)
                     continue
                 self.sleep(1)
