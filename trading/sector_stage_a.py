@@ -609,3 +609,119 @@ def report(gate: dict, agreement: dict) -> str:
         lines.append(f"  {d}  " + "  ".join(f"{f} {r[f]['status']} leader {r[f]['leader'] or '-'}" for f in SIGNAL_FEEDS)
                      + ("  AGREE" if r["agree"] else ""))
     return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------- one Stage A collection (needs Decision 2)
+# Usage:  python -m trading.sector_stage_a plan      (offline: prints what one collection would request)
+#         python -m trading.sector_stage_a collect   (refuses without the owner's Decision 2 approval file)
+
+PREREG_REL = "research/candidates/sector_relative_strength/STAGE_A_PREREGISTRATION.md"
+PREREG_SHA256 = "f680b0da1fa64303c198a9e8eb5cfa6876db247c9b44014e60e1c573098dff14"   # approved 2026-11-21
+OUT_ROOT = sm.OUT_ROOT                                   # data/feasibility/ (git-ignored)
+OUT_PREFIX = "sector_stage_a_"
+TOTAL_MAX_REQUESTS = A1_MAX_REQUESTS + A2_MAX_REQUESTS   # 624
+TOTAL_MAX_BYTES = A1_MAX_BYTES + A2_MAX_BYTES            # 102 MB, raw data, logs and findings together
+MAX_COST_USD = 0                                         # only free historical-data endpoints, data host, GET
+FREE_ENDPOINTS = ("https://data.alpaca.markets/v2/stocks/quotes", "https://data.alpaca.markets/v2/stocks/bars")
+EXIT_REFUSED, EXIT_NO_CREDENTIALS = 4, 2
+
+
+class FreeEndpointsOnly:
+    """Sits under the request counters: refuses (before sending) any URL other than the two free historical
+    endpoints on the data host, so nothing billable, nothing on the paper host and no account call is possible."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def get(self, url, headers, params, timeout):
+        if url not in FREE_ENDPOINTS:
+            raise Refused(f"{url} is not one of the Stage A free data endpoints; not sent")
+        return self.inner.get(url, headers=headers, params=params, timeout=timeout)
+
+
+def collection_plan() -> dict:
+    return {"label": LABEL, "command": "python -m trading.sector_stage_a collect", "runs": "once",
+            "requires": [f"{DECISION_2_PATH.relative_to(sm.PROJECT_ROOT).as_posix()}: decision 2, approved true (owner only)",
+                         f"{PREREG_REL} committed, unchanged, SHA-256 {PREREG_SHA256}",
+                         f"no earlier {OUT_PREFIX}* folder in data/feasibility/", "APCA keys in .env or environment"],
+            "symbols": list(SYMBOLS), "dates": list(DATES),
+            "A1_quotes": {"feed": QUOTE_FEED, "windows_et": {w.id: f"{w.start:%H:%M}-{w.end:%H:%M}" for w in QUOTE_WINDOWS},
+                          "cells": len(DATES) * len(QUOTE_WINDOWS) * len(SYMBOLS), "pages_per_cell": A1_PAGE_CAP,
+                          "max_requests": A1_MAX_REQUESTS, "max_bytes": A1_MAX_BYTES, "kept_for_logs": A1_LOG_RESERVE},
+            "A2_signal_bars": {"feeds": list(SIGNAL_FEEDS), "bars_et": f"{SIGNAL_FIRST_BAR:%H:%M}-{SIGNAL_LAST_BAR:%H:%M}",
+                               "adjustment": ADJUSTMENT, "cells": len(DATES) * len(SIGNAL_FEEDS),
+                               "requests_per_cell": A2_MAX_REQUESTS_PER_CELL, "max_requests": A2_MAX_REQUESTS,
+                               "max_bytes": A2_MAX_BYTES, "kept_for_logs": A2_LOG_RESERVE},
+            "total": {"max_requests": TOTAL_MAX_REQUESTS, "max_bytes": TOTAL_MAX_BYTES, "max_cost_usd": MAX_COST_USD,
+                      "endpoints": list(FREE_ENDPOINTS), "min_gap_s": sm.MIN_GAP_S},
+            "output": f"data/feasibility/{OUT_PREFIX}<UTC time>/ (a1/, a2/, findings.json, REPORT.txt)"}
+
+
+def preflight(root: Path | None = None) -> dict:
+    """Every check that must pass before credentials are read or any request is made. Raises Refused."""
+    root = root or sm.PROJECT_ROOT
+    require_decision_2()
+    try:
+        gate = sm.plan_gate(root, PREREG_REL)
+    except sm.PlanNotCommitted as exc:
+        raise Refused(str(exc)) from None
+    if gate["plan_sha256"] != PREREG_SHA256:
+        raise Refused(f"{PREREG_REL} hash {gate['plan_sha256'][:16]}... is not the approved {PREREG_SHA256[:16]}...")
+    earlier = sorted(p.name for p in OUT_ROOT.glob(OUT_PREFIX + "*")) if OUT_ROOT.exists() else []
+    if earlier:
+        raise Refused(f"Stage A runs once; an earlier collection exists ({', '.join(earlier)})")
+    return gate
+
+
+def collect(out: Path, session, key: str, secret: str, gap: float = sm.MIN_GAP_S, gate: dict | None = None) -> dict:
+    """A1 then A2, each behind its own counter (600 and 24) on top of FreeEndpointsOnly. Writes findings and REPORT."""
+    from trading.alpaca_client import ReadOnlyAlpacaClient
+    from trading.execution_feasibility import CountingHttp
+    require_decision_2()
+    free = session if isinstance(session, FreeEndpointsOnly) else FreeEndpointsOnly(session)
+    h1 = CountingHttp(free, cap=A1_MAX_REQUESTS, gap=gap)
+    a1 = fetch_quotes(ReadOnlyAlpacaClient(key, secret, http=h1), h1, out / "a1")
+    h2 = CountingHttp(free, cap=A2_MAX_REQUESTS, gap=gap)
+    a2 = fetch_signal_bars(ReadOnlyAlpacaClient(key, secret, http=PerCellCap(h2)), h2, out / "a2")
+    g, agr = cost_gate(analyze_quotes(a1, out / "a1"), a1), leader_agreement(a2, out / "a2")
+    findings = {"label": LABEL, "preregistration": gate, "http_requests": {"A1": h1.count, "A2": h2.count,
+                "total": h1.count + h2.count, "cap": TOTAL_MAX_REQUESTS}, "cost_gate": g, "leader_agreement": agr}
+    check_no_outcome_fields(findings, "findings")
+    accept_bytes(out, "findings.json", json.dumps(findings, indent=1, default=str).encode(), TOTAL_MAX_BYTES, 0)
+    accept_bytes(out, "REPORT.txt", report(g, agr).encode(), TOTAL_MAX_BYTES, 0)
+    findings["bytes_total"] = dir_bytes(out)
+    return findings
+
+
+def main(argv=None) -> int:
+    import sys
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv == ["plan"]:
+        print(json.dumps(collection_plan(), indent=1))
+        return 0
+    if argv != ["collect"]:
+        print("usage: python -m trading.sector_stage_a plan | collect")
+        return 1
+    try:
+        gate = preflight()
+    except Refused as exc:
+        print(f"REFUSED: {exc}")
+        return EXIT_REFUSED
+    import requests
+    from datetime import timezone
+    from trading.alpaca_client import MissingCredentials, load_credentials
+    try:
+        key, secret = load_credentials()
+    except MissingCredentials as exc:
+        print(str(exc))
+        return EXIT_NO_CREDENTIALS
+    out = OUT_ROOT / (OUT_PREFIX + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+    f = collect(out, requests.Session(), key, secret, gate=gate)
+    print(json.dumps({"out": str(out.relative_to(sm.PROJECT_ROOT)), "http_requests": f["http_requests"],
+                      "bytes_total": f["bytes_total"]}, indent=1))
+    print((out / "REPORT.txt").read_text(encoding="utf-8"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
