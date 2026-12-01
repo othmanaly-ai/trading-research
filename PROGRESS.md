@@ -1466,3 +1466,14 @@ events.
   (market closed) and counted 6 requests (5 paper host, 1 data host, 0 failed): the corrected accounting, confirmed.
   **The market-hours rehearsal (5 s quote freshness) is PENDING**; no run between 10:00 and 11:30 ET exists. It is left
   for the next session.
+
+## 2026-11-30: Stage A build approved by the owner (sector relative strength; candidate still PROPOSED)
+
+- **Decision 1** (Stage A pre-registration, D1a-D1h and R1-R5): approved by the owner 2026-11-21. Copied byte-for-byte
+  into `research/candidates/sector_relative_strength/STAGE_A_PREREGISTRATION.md` (SHA-256 f680b0da...) and
+  `DECISION_1_APPROVAL.md` (e8fe27db...). `.gitattributes` stores both without line-ending conversion.
+- **Build `797c0ff` APPROVED by the owner on 2026-11-30** ("Approve build"). Implemented and tested OFFLINE only:
+  `trading/sector_stage_a.py`, 40 synthetic tests (approved prototype tests plus the Decision 2 block and the
+  UNDETERMINED reason report).
+- **Not done:** no Stage A data fetched; Decision 2 (the collection) NOT approved; no approval file exists. No holdout
+  data, no strategy returns. `STATUS.json` unchanged: PROPOSED, downloads NONE.
