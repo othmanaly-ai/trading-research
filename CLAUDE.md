@@ -175,6 +175,8 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
 - Paper test readiness panel (`/api/paper-readiness`, `trading/dashboard/paper_readiness.py`, `execution_lab/order_path.py`;
   see `docs/EXECUTION_LAB.md`): records only. Keep SIMULATION and PAPER order paths separate; a stage without a recorded
   event is NOT REACHED, an unknown outcome is UNCERTAIN. Runner settings live in `execution_lab/paper_test_settings.py`.
+- Fill Quality Journal (`trading/dashboard/fill_journal.py`, inside that panel): read-only over the ledger. Positive price
+  difference = cost; missing quote or timestamp is Unmeasured, never zero. Keep SYNTHETIC and PAPER sessions labelled apart.
 
 ## Research candidates (not experiments)
 

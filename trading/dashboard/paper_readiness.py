@@ -62,6 +62,7 @@ def _settings() -> dict:
 def _paper_sessions(records: Path | None = None) -> dict:
     from trading.execution_lab.paper_test_settings import records_dir
     from trading.execution_lab import order_path
+    from trading.dashboard import fill_journal
     d = records if records is not None else records_dir()
     if d is None:
         return {"status": "UNKNOWN", "note": "LOCALAPPDATA is not set: the session records cannot be located", "sessions": []}
@@ -87,10 +88,12 @@ def _paper_sessions(records: Path | None = None) -> dict:
                 import json
                 events = [dict(r) | {"payload": json.loads(r["payload_json"])}
                           for r in db.execute("SELECT * FROM events ORDER BY seq")]
+                dups = [dict(r) for r in db.execute("SELECT * FROM duplicates ORDER BY seq")]
             finally:
                 db.close()
             path = order_path.build(events, 0.0)          # quantities and states only; cash is not shown here
-            sessions.append({"session": f.stem, "file": str(f), **path})
+            sessions.append({"session": f.stem, "file": str(f), **path,
+                             "fill_journal": fill_journal.journal(events, dups)})
         except Exception as exc:                               # an unreadable ledger is shown, never skipped silently
             sessions.append({"session": f.stem, "file": str(f), "error": f"unreadable: {type(exc).__name__}: {exc}"})
     return {"status": "RECORDED", "dir": str(d), "sessions": sessions,
@@ -144,6 +147,7 @@ def _next_blocker(acc: dict, account: dict, settings: dict, auth: dict, paper: d
 def collect(scenario: str | None = None, *, paper_records: Path | None = None) -> dict:
     from trading.dashboard import execution_readiness as R
     from trading.dashboard import release_checklist
+    from trading.dashboard import fill_journal
     from trading.execution_lab.scenarios import jsonable
     rd = {i["id"]: i for i in R.collect()["items"]}
     acc = _acceptance()
@@ -163,5 +167,6 @@ def collect(scenario: str | None = None, *, paper_records: Path | None = None) -
         "next_blocker": blockers[0] if blockers else None, "blockers": blockers,
         "simulation": {"label": SIM_LABEL, **_simulation(scenario)},
         "paper": {"label": PAPER_LABEL, **paper},
+        "fill_journal_synthetic": fill_journal.synthetic(),
         "note": "Passing order mechanics shows order handling only. It does not establish that any strategy is profitable.",
     })

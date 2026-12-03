@@ -1,5 +1,8 @@
-import { Fragment, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import { useLiveJson } from "../useLiveJson";
+import type { Journal, JournalSource } from "./FillJournalView";
+
+const FillJournalView = lazy(() => import("./FillJournalView"));
 
 // Paper test readiness and order path (/api/paper-readiness). Records only: every status names its evidence, and a
 // missing record is UNKNOWN or NOT REACHED, never assumed. SIMULATION and PAPER order paths are separate sources.
@@ -32,7 +35,8 @@ interface Data {
   next_blocker: Blocker | null; blockers: Blocker[];
   simulation: Paths & { label: string; scenario: string; title: string; passed: boolean; scenarios: { id: string; title: string }[] };
   paper: { label: string; status: string; note: string; dir?: string;
-    sessions: (Partial<Paths> & { session: string; file: string; error?: string })[] };
+    sessions: (Partial<Paths> & { session: string; file: string; error?: string; fill_journal?: Journal })[] };
+  fill_journal_synthetic: Journal & { label: string; session: string };
 }
 
 const OK = "#14b8a6", BAD = "#ef4444", WARN = "#eab308", INFO = "#38bdf8", UNK = "#a855f7", DIM = "#64748b";
@@ -90,6 +94,12 @@ export default function PaperReadinessPanel() {
   if (error) return <p className="warn small">Paper test readiness unavailable: {error}</p>;
   if (!data) return <p className="empty">Loading paper test readiness…</p>;
   const a = data.acceptance;
+  const journals: JournalSource[] = [
+    ...data.paper.sessions.filter((x) => x.fill_journal).reverse().map((x) => ({ key: `paper:${x.session}`, kind: "PAPER" as const,
+      title: `session ${x.session}`, label: data.paper.label, journal: x.fill_journal as Journal })),
+    { key: "synthetic", kind: "SYNTHETIC", title: data.fill_journal_synthetic.session, label: data.fill_journal_synthetic.label,
+      journal: data.fill_journal_synthetic },
+  ];
   return (
     <div className="desk-cc" aria-label="Paper test readiness and order path">
       <h3>Paper test readiness and order path <span className="small muted">{data.label} · read {t(data.generated_utc)}</span></h3>
@@ -143,6 +153,8 @@ export default function PaperReadinessPanel() {
         ? <p key={s.session} className="warn small">Session {s.session}: {s.error}</p>
         : <div key={s.session}><p className="small"><strong>Session {s.session}</strong> · {s.events} recorded events · <code>{s.file}</code></p>
             <PathTable p={s as Paths} source="PAPER" /></div>)}
+
+      <Suspense fallback={<p className="empty">Loading fill quality journal…</p>}><FillJournalView sources={journals} /></Suspense>
 
       <h3 style={{ marginTop: "0.8em" }}><span style={{ color: WARN }}>SIMULATION</span> order paths <span className="small muted">{data.simulation.label}</span></h3>
       <p className="small">Scenario{" "}

@@ -148,3 +148,22 @@ It runs nothing, enables nothing and imports no order code.
   ledgers in `%LOCALAPPDATA%\TradingProject\paper_mechanics`, opened read-only). Until a session runs, PAPER says that
   no paper session has run.
 - Passing order mechanics shows order handling only; it does not establish that any strategy is profitable.
+
+## Fill Quality Journal (2026-12-02, read-only)
+
+Inside the paper test readiness panel (same endpoint: `fill_journal_synthetic`, and `fill_journal` on each recorded paper
+session). Code: `trading/dashboard/fill_journal.py`, built on `ledger.derive`; it sends nothing and imports no broker code.
+
+- Sources: a built-in SYNTHETIC session (in-memory ledger, synthetic quotes) and every PAPER session ledger in
+  `%LOCALAPPDATA%\TradingProject\paper_mechanics` (opened read-only). The newest paper session is shown first when one exists.
+- Timeline per order: quote used, submit attempts, acknowledgement or rejection, partial and final fills, repeated deliveries
+  (ignored fills and the ledger's `duplicates` table, never applied), protective-stop acknowledgement, cancel request and
+  cancellation, with the elapsed time between events. Rows between an entry's first fill and its stop's acknowledgement are
+  highlighted.
+- Price difference: average fill against the last valid quote midpoint (bid > 0, bid <= ask, timestamped) at or before the
+  first submission. Buy: fill - mid; sell: mid - fill; positive is a cost. Protective stop fills are Unmeasured (priced at
+  trigger). No quote, no timestamp or no fill: Unmeasured with the reason.
+- Evidence gap: the paper session runner keeps its quotes only in its printed report, not beside the ledger, so recorded
+  paper sessions show price differences as Unmeasured. Fixing that needs a runner change (order path), not done here.
+- Summary metrics each carry their sample size: fill rate (entry and exit orders), rejected and cancelled (submitted orders),
+  worst measured difference (measured of filled), longest time without confirmed protection (recorded intervals).
