@@ -175,8 +175,63 @@ function SeriesPanel({ s, e }: { s: Series; e: Ev }) {
               {" "}{s.post_release_30min.bars} bars · volume {s.post_release_30min.volume.toLocaleString("en-US")}</p>}
           </div>
         </div>
+        {s.reference && <ReplayCosts key={e.id} reference={s.reference.close} moves={s.recorded_changes ?? []} />}
       </>}
     </div>
+  );
+}
+
+const costFields = [
+  { label: "Position value ($)", initial: "1000", min: "0.01" },
+  { label: "Round-trip spread (bp)", initial: "2", min: "0" },
+  { label: "Slippage per side (bp)", initial: "1", min: "0" },
+  { label: "Round-trip fees ($)", initial: "0", min: "0" },
+] as const;
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const dollars = (value: number) => usd.format(Math.abs(value) < 0.005 ? 0 : value);
+
+function ReplayCosts({ reference, moves }: { reference: number; moves: NonNullable<Series["recorded_changes"]> }) {
+  const [inputs, setInputs] = useState<string[]>(() => costFields.map((field) => field.initial));
+  const [position, spread, slippage, fees] = inputs.map((value) => value === "" ? NaN : Number(value));
+  const executionBps = spread + 2 * slippage;
+  const breakEvenBps = executionBps + (fees / position) * 10_000;
+  const baseCost = position * (executionBps / 10_000) + fees;
+  const stressCost = position * (2 * executionBps / 10_000) + fees;
+  const valid = position >= 0.01 && spread >= 0 && slippage >= 0 && fees >= 0
+    && [position, baseCost, stressCost, breakEvenBps].every(Number.isFinite);
+  if (!Number.isFinite(reference) || reference <= 0 || !moves.some((move) => Number.isFinite(move.close))) return null;
+
+  return (
+    <details className="mi-costs">
+      <summary>What would trading costs do to this move?</summary>
+      <p className="small muted">Hypothetical long position from the replay reference close. Default inputs are examples. The stressed scenario doubles spread and slippage and keeps fees fixed. One basis point (bp) is 0.01%.</p>
+      <div className="mi-cost-inputs">
+        {costFields.map((field, index) => (
+          <label className="small" key={field.label}>{field.label}
+            <input type="number" inputMode="decimal" min={field.min} step="any" value={inputs[index]}
+              onChange={(event) => setInputs(inputs.map((value, i) => i === index ? event.target.value : value))} />
+          </label>
+        ))}
+      </div>
+      {!valid ? <p className="small warn" role="status">Enter a position value of at least $0.01 and nonnegative costs.</p> : <>
+        <p className="small" aria-live="polite">Break-even move: <strong>{breakEvenBps.toFixed(2)} bp</strong> · Estimated cost: {dollars(baseCost)} base / {dollars(stressCost)} stressed</p>
+        <div className="scroll"><table className="q-table" aria-label="Hypothetical results after trading costs">
+          <thead><tr><th>After release</th><th>Gross move</th><th>Gross P&amp;L</th><th>Net · base</th><th>Net · stressed</th></tr></thead>
+          <tbody>{moves.map(({ after_min, close }) => {
+            const move = close === null ? NaN : (close - reference) / reference;
+            const gross = position * move;
+            const baseNet = gross - baseCost;
+            const stressNet = gross - stressCost;
+            return <tr key={after_min}><td>+{after_min} min</td>{[move * 10_000, gross, baseNet, stressNet].every(Number.isFinite) ? <>
+              <td>{(move * 10_000).toFixed(2)} bp</td><td>{dollars(gross)}</td>
+              <td className={baseNet <= -0.005 ? "warn" : undefined}>{dollars(baseNet)}</td>
+              <td className={stressNet <= -0.005 ? "warn" : undefined}>{dollars(stressNet)}</td>
+            </> : <td className="muted" colSpan={4}>{close === null ? "Stored close unavailable" : "Result unavailable for these inputs"}</td>}</tr>;
+          })}</tbody>
+        </table></div>
+      </>}
+      <p className="small muted">Costs are modeled on starting position value. The replay has no observed fills or market impact.</p>
+    </details>
   );
 }
 

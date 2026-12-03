@@ -460,4 +460,9 @@ pre.json { max-height: 260px; overflow: auto; background: #0f0c26; padding: 8px;
 .chart .mi-missing { fill: rgba(248, 113, 113, 0.28); }
 .chart .mi-event { stroke: var(--amber); stroke-width: 2; stroke-dasharray: 5 3; }
 .chart .mi-event-label { fill: var(--amber); font-size: 13px; }
+.mi-costs { min-width: 0; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.mi-costs summary { cursor: pointer; font-weight: 600; }
+.mi-cost-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; max-width: 760px; }
+.mi-cost-inputs label { display: grid; gap: 4px; }
+.mi-cost-inputs input { min-width: 0; width: 100%; }
 .mi .q-table tr.sel td { background: rgba(251, 191, 36, 0.08); }
