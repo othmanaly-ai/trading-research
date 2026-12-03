@@ -143,6 +143,9 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
   only names manual, already-authorized commands. Risk controls are labelled simulation-only; never imply they protect trades.
 - `trading/monitor/evidence_trace.py`: one session from stored monitoring evidence through the existing checks to the stored
   report. Manual CLI only; reads a snapshot of the monitoring store, writes only `data/jobs/desk.sqlite`.
+- Strategy Test Bench (`trading/dashboard/test_bench.py`, `/api/test-bench`, desk tab "Test bench"): stored journals, closed-
+  experiment summaries and one SYNTHETIC example, repriced with `trading.costs` from pre-cost prices. Read-only; never runs or
+  re-opens an experiment, never reads candidates or holdout sessions, and a positive result is development evidence only.
 
 ## Market Intelligence (read-only, offline)
 

@@ -12,6 +12,7 @@ const CityView = lazy(() => import("./CityView"));
 const ConnectedDeskView = lazy(() => import("./ConnectedDeskView"));
 const DeskTracksView = lazy(() => import("./DeskTracksView"));
 const MarketIntelView = lazy(() => import("./MarketIntelView"));
+const TestBenchView = lazy(() => import("./TestBenchView"));
 
 interface Task {
   id: string; department: string; title: string; purpose: string; kind: string; handler: string; inputs: string[];
@@ -72,9 +73,9 @@ function State({ s }: { s: string }) {
 }
 
 export default function DeskView({ reducedMotion }: { reducedMotion: boolean }) {
-  const [deskMode, setDeskMode] = useState<"desk" | "connected" | "tracks" | "intel">(() => {
+  const [deskMode, setDeskMode] = useState<"desk" | "connected" | "tracks" | "intel" | "bench">(() => {
     const m = new URLSearchParams(window.location.search).get("desk");
-    return m === "connected" || m === "tracks" || m === "intel" ? m : "desk";
+    return m === "connected" || m === "tracks" || m === "intel" || m === "bench" ? m : "desk";
   });
   const tabs = (
     <div className="cd-tabs" role="tablist" aria-label="Research desk views">
@@ -82,7 +83,13 @@ export default function DeskView({ reducedMotion }: { reducedMotion: boolean }) 
       <button role="tab" aria-selected={deskMode === "connected"} onClick={() => setDeskMode("connected")}>Connected desk</button>
       <button role="tab" aria-selected={deskMode === "tracks"} onClick={() => setDeskMode("tracks")}>Scan · funnel · tape</button>
       <button role="tab" aria-selected={deskMode === "intel"} onClick={() => setDeskMode("intel")}>Market intelligence</button>
+      <button role="tab" aria-selected={deskMode === "bench"} onClick={() => setDeskMode("bench")}>Test bench</button>
     </div>);
+  if (deskMode === "bench") return (
+    <section className="panel wide depmap desk" aria-label="Research desk">
+      <h2>Research desk</h2>{tabs}
+      <Suspense fallback={<p className="empty">Loading…</p>}><TestBenchView /></Suspense>
+    </section>);
   if (deskMode === "intel") return (
     <section className="panel wide depmap desk" aria-label="Research desk">
       <h2>Research desk</h2>{tabs}

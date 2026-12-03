@@ -466,3 +466,24 @@ pre.json { max-height: 260px; overflow: auto; background: #0f0c26; padding: 8px;
 .mi-cost-inputs label { display: grid; gap: 4px; }
 .mi-cost-inputs input { min-width: 0; width: 100%; }
 .mi .q-table tr.sel td { background: rgba(251, 191, 36, 0.08); }
+
+/* Strategy Test Bench (Research desk) */
+.tb-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 10px 0; }
+.tb-controls label { display: grid; gap: 4px; min-width: 0; flex: 1 1 320px; max-width: 640px; }
+.tb-controls select { width: 100%; min-width: 0; }
+.tb-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 8px 0; font-size: 13px; }
+.tb-facts dd { margin: 0; overflow-wrap: anywhere; }
+.tb-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.tb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin: 12px 0; }
+.tb-kpi { display: grid; gap: 2px; align-content: start; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel-2); min-width: 0; }
+.tb-kpi strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.tb .q-table td, .tb .q-table th { font-variant-numeric: tabular-nums; }
+.tb-compare th[scope="row"] { position: sticky; left: 0; background: var(--panel); }
+.tb-compare { min-width: 560px; }
+.tb-trades { min-width: 720px; }
+.chart .tb-base { fill: none; stroke: var(--indigo); stroke-width: 1.4; }
+.chart .tb-stress { fill: none; stroke: var(--magenta); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.chart .tb-start { stroke: var(--muted); stroke-dasharray: 2 4; }
+.tb-chart svg { max-width: 760px; }
+.tb-key { margin: 0 6px; }
+.tb-key.price { color: var(--cyan); } .tb-key.tb-base { color: var(--indigo); } .tb-key.tb-stress { color: var(--magenta); }

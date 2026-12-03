@@ -99,3 +99,20 @@ or install integrations.
 Two places where a model could later help are described with input, output, evaluation and cost boundary in
 `desk.MODEL_ASSIST`. Both stay DISABLED until the owner authorizes a provider, model and budget. Model answers
 are not independent market evidence; disagreement is shown, never averaged into a consensus.
+
+## Strategy Test Bench (tab "Test bench")
+
+`trading/dashboard/test_bench.py`, `GET /api/test-bench?run=<id>&half_spread_bp=&slippage_bp=&sell_fee_bp=&commission=`.
+Read-only: it shows whether a run's apparent edge survives modeled execution costs and how much of it came from the best day.
+
+- **Runs:** research-run trade journals (`results/research/<mode>/<run>/<strategy>_journal.csv`), the stored development
+  summaries of the closed experiments 001 and 002 (summary only: the missing metrics are listed), and one labelled
+  SYNTHETIC example. HISTORICAL journals with any session outside the development period are refused. Candidates
+  (including Stage A) are never read. Nothing is run or re-opened.
+- **Costs:** `trading.costs` tiers and the backtest's own close-out formula. Recorded fills already include the recorded
+  model, so scenarios are repriced from the pre-cost reference prices (no double counting; a base-scenario check must
+  reproduce the recorded net). Without those prices, recorded costs are scaled to the scenario (labelled approximate);
+  with neither, the scenario is UNAVAILABLE.
+- **Best-day measure:** the best day's net P&L divided by the profit of all winning days, plus the net without that day.
+- **Benchmark:** shown only when one is stored for the same window (experiment 001's always-long baseline).
+- Positive figures are development evidence only and never promote or approve a strategy.
