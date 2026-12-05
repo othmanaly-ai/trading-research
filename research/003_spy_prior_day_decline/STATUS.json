@@ -3,15 +3,23 @@
   "spec_version": "1.0",
   "spec_sha256": "b8d9b5a93a3b",
   "stage": "specification approved and locked",
-  "state": "SPEC_LOCKED",
+  "state": "DEFERRED_UNDERPOWERED",
   "closed": false,
-  "status": "SPEC v1.0 approved 2026-12-04 (O1); one offline counts-only check approved (O4). No backtest approved (O6); no outcome computed.",
+  "status": "DEFERRED: underpowered (A5), 2026-12-04. Counts-only check (O4) ran once: 134 eligible -1.00% signal sessions of 134; A2 pass (>= 100), A3 pass (0% not eligible), A4 pass (largest year 2020, 32.1%), A5 deferred: 134 < n_required 314 (sd 0.008, E 13.2 bp, rho 0.2, m 2.913 over 46 months, DE 1.383). No backtest runs under this spec (O5); no outcome computed.",
   "decided_utc": "2026-12-04",
   "validation_data": "not retrieved, not inspected",
   "final_data": "not retrieved, not inspected",
   "records": [
     "SPEC.md",
     "SPEC_LOCK.json",
-    "../candidates/spy_prior_day_decline/PROPOSAL.md"
-  ]
+    "../candidates/spy_prior_day_decline/PROPOSAL.md",
+    "../EXPLORATION_LOG.md"
+  ],
+  "feasibility_run": "results/feasibility/prior_day_decline_20261205T010833Z/counts.json (git-ignored), code 3c5d3d9",
+  "rules": {
+    "A2": "pass",
+    "A3": "pass",
+    "A4": "pass",
+    "A5": "deferred: underpowered"
+  }
 }

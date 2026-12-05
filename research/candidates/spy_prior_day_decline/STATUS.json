@@ -1,0 +1,27 @@
+{
+  "candidate_id": "spy_prior_day_decline",
+  "title": "SPY intraday hold (10:01-15:59) after a prior-session close-to-close decline <= -1.00% (PROPOSAL, never approved)",
+  "state": "DEFERRED_UNDERPOWERED",
+  "is_experiment": false,
+  "performance_evaluated": false,
+  "status": "Experiment 003 SPEC v1.0 locked (231e3f7). Counts-only check: 134 eligible -1.00% signals; A2-A4 pass; A5 deferred: underpowered (needs 314). No backtest, no outcome computed.",
+  "decided_utc": "2026-12-04",
+  "decided_by": "SPEC v1.0 A5 rule (owner-fixed), counts-only check 2026-12-05 01:08 UTC",
+  "downloads": "NONE needed (stored SPY SIP 2016-2021 daily and 1-minute bars)",
+  "blockers": [
+    "A5: 134 eligible signal sessions against 314 required; more development data or a new hypothesis would need a new owner decision"
+  ],
+  "open_uncertainties": [
+    "Fourth hypothesis on 2016-2021 SPY; 002 saw returns overlapping 10:00-15:59",
+    "Spreads on large-decline days unmeasured; slippage and fees are model assumptions; quote semantics A1-A5 open",
+    "Power: needs roughly 227-1,119 eligible signal sessions for a 13.2 bp edge (assumed sd 0.8-1.5%, clustering design effect 1-1.4); 100 is only the feasibility floor"
+  ],
+  "resume_requires": "A new owner decision; the spec is not changed to fit the count.",
+  "records": [
+    "research/candidates/spy_prior_day_decline/PROPOSAL.md",
+    "research/003_spy_prior_day_decline/SPEC.md",
+    "research/candidates/sector_relative_strength/STATUS.json",
+    "feasibility/spread_measurement/FINDINGS_pilot.md",
+    "research/EXPLORATION_LOG.md"
+  ]
+}
