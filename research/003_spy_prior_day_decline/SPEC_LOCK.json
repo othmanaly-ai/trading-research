@@ -1,0 +1,13 @@
+{
+ "experiment_id": "003_spy_prior_day_decline",
+ "spec_version": "1.0",
+ "spec_path": "research/003_spy_prior_day_decline/SPEC.md",
+ "spec_sha256": "b8d9b5a93a3ba20697f1ad9d6807ee6e8a3a032ac91f5d45af4103c2945d03ee",
+ "approved": "owner 2026-12-04: O1 (spec text) and O4 (one offline counts-only check); counts only",
+ "data_sha256": {
+  "data/history/SPY/sip/all/daily.csv": "fe48e1505bc12ab8abdace2b72b5749cf19b50525a8a3ec1fc9bcdbead9fa96f",
+  "data/history/SPY/sip/all/manifest.json": "059d596915fb6c02961412292cdc02e5f0d86eb58ccb5dd67ff728e655cb65ac",
+  "data/feasibility/execution_20261104T230142Z/corporate_actions.json": "c82098f33c70889f64292369a87d9628aac89c87c6431eb09ce11ccee1732e9b"
+ },
+ "change_policy": "Any change to SPEC.md breaks this lock; the check refuses to run. Never edit this file to match; record a new version instead."
+}

@@ -167,7 +167,7 @@ def research_funnel(root: Path = ROOT) -> dict:
         items.append({
             "id": st.get("experiment_id", d.name), "kind": "experiment", "title": d.name.replace("_", " "),
             "spec": f"v{st.get('spec_version')} (sha {st.get('spec_sha256')})",
-            "stage": "development evaluated",
+            "stage": st.get("stage") if st.get("stage") in STAGES else "development evaluated",
             "outcome": ("FAILED development rules: " + ", ".join(failed)) if failed else st.get("status"),
             "passed_rules": st.get("passed_rules") or [], "variants_evaluated": len(variants),
             "variant_ids": sorted({v.get("variant_id") for v in variants if v.get("variant_id")}),

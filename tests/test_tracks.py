@@ -78,7 +78,8 @@ def test_funnel_counts_the_real_research_records_and_stays_monotonic():
     assert reached == sorted(reached, reverse=True)                 # a funnel only narrows
     ex = {i["id"]: i for i in f["items"] if i["kind"] == "experiment"}
     assert ex["001-fd13f1fdef"]["variants_evaluated"] == 1 and ex["002-895a4f9c5d"]["variants_evaluated"] == 4
-    assert all(i["outcome"].startswith("FAILED") for i in ex.values())
+    assert all(ex[k]["outcome"].startswith("FAILED") for k in ("001-fd13f1fdef", "002-895a4f9c5d"))
+    assert ex["003_spy_prior_day_decline"]["stage"] == "specification approved and locked"   # not evaluated
     assert f["held_out_used"] is False and f["stages"][3]["reached"] == 0            # validation never reached
     approved = json.loads((ROOT / "config" / "approved_strategies.json").read_text(encoding="utf-8")).get("approved") or []
     assert f["stages"][5]["reached"] == len(approved)
