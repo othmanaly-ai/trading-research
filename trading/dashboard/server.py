@@ -14,6 +14,7 @@ Endpoints:
   GET  /api/strategies/<id>      one instance's signals, decisions, fills, trades, bars
   GET  /api/strategies/<id>/evaluation   evaluation report up to the current replay time
   GET  /api/strategies/<id>/journal      journal rows (JSON); /journal.csv downloads them
+  GET  /api/external-signals  BullishAlgo TradingView alerts pulled from the webhook receiver (display only)
   GET  /api/research             mode availability, periods, responsibilities
   GET  /api/depmap               read-only dependency-and-health map (declared / recorded / proposed)
   GET  /api/workflows            coordinator research workflows (tasks, evidence, report); read-only
@@ -543,6 +544,10 @@ def make_handler(ctrl: ReplayController, history_root: Path = HISTORY_DIR):
                 return self._json({"error": "host not allowed"}, 403)
             if path == "/api/experiments":
                 return self._json(experiments_overview())
+            if path == "/api/external-signals":
+                # display only: BullishAlgo alerts pulled from the separate webhook receiver; never feeds orders
+                from trading.dashboard import external_signals_view
+                return self._json(external_signals_view.collect())
             if path == "/api/pipelines/preview":
                 exp = parse_qs(urlparse(self.path).query).get("experiment", [""])[0]
                 try:

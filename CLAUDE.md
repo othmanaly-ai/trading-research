@@ -201,3 +201,12 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
   `validation.json`, `account.json`. `data/`, `logs/`, `results/` etc. are git-ignored.
 - Test fixtures are synthetic and labeled as such. They are never evidence of
   market behavior or performance.
+
+## External signals (display only)
+
+- `trading/external_signals/` (receiver, 127.0.0.1:8766) and `trading/dashboard/external_signals_view.py` (`/api/external-signals`,
+  "External Signals" in Live shadow scanner); see `docs/EXTERNAL_SIGNALS.md`. BullishAlgo TradingView alerts are display only: never
+  feed them to a strategy, signal or order, and never import broker code there. 8765 stays local; exposing the receiver publicly,
+  hosting costs and account creation need the owner's explicit yes. Not live until one genuine alert is traced to its row on 8765.
+- The panel also draws free UT Bot arrows computed locally (`ut_bot()`, public Alpaca BTC/USD 5-min bars, no keys), deployed to 8765
+  on 2026-12-11. Keep them labelled "computed locally", never as BullishAlgo, and display only.
