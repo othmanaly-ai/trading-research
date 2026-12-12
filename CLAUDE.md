@@ -114,6 +114,11 @@ Exit codes for the data check: 0 = success, 1 = API refused or failed, 2 = no cr
 
 ## Experiments
 
+- 009 (BTC weekly trend, `research/009_crypto_trend/`): owner approved D1, D2 (forward shadow record) and O1 on 2026-12-12; spec
+  locked by `SPEC_LOCK.json`. `python -m trading.experiment_009 record` (run weekly, after Monday 01:00 UTC) appends completed
+  weeks to `shadow_weeks.csv`, amend-only, using public crypto bars and no keys; `show` prints the record. No orders. O2 (A0 power
+  check) and O3 (scoring) are not approved: never compute a verdict.
+
 - Spec first, code second: `research/<id>/SPEC.md` is approved by the owner before coding.
 - `trading/experiment.py` enforces the period lock and variant budget. Never bypass it,
   never run the final period without explicit owner approval, and never edit

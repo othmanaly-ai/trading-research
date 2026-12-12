@@ -1,0 +1,11 @@
+{
+ "experiment_id": "009_crypto_trend",
+ "spec_version": "DRAFT r1 with D1 and D2 recorded (approved as written)",
+ "spec_path": "research/009_crypto_trend/SPEC.md",
+ "spec_sha256": "56b67ddf744f977d799ea5504d73de937034052ecfa37566feaef9213c2640de",
+ "approved": "owner 2026-12-12, in chat: D1 'Yes, approve D1' (multi-day BTC/USD holds, research only); D2 'whatever is the best' (the spec's recommended option, a forward shadow record from 2026-12); O1 'Yes, approve O1' (this SPEC.md as written). O2 (A0 counts/power check) and O3 (one scoring run) are NOT approved. The spec text still reads 'DRAFT' because the approved bytes are locked unchanged.",
+ "periods": "forward shadow record only, starting after this lock; no dates on or before 2026-10-30 are fetched; the 2021 to 2024-06-28 option is undecided",
+ "orders": "none: no paper or live order is authorized by this lock",
+ "data_sha256": {},
+ "change_policy": "Any change to SPEC.md breaks this lock. Never edit this file to match; record a new version instead."
+}
