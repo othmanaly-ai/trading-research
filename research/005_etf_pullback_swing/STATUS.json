@@ -1,0 +1,33 @@
+{
+  "experiment_id": "005_etf_pullback_swing",
+  "spec_version": "DRAFT r1 (approved as written, O2 2026-12-12)",
+  "spec_sha256": "6b7197f3df84",
+  "stage": "development evaluated",
+  "state": "FAILED_DEVELOPMENT",
+  "closed": true,
+  "status": "CLOSED: FAILED_DEVELOPMENT at A2 (documented net $-1.37), A3 (conservative net $-3.42), A4 (3 of 6 years positive). Passed A0 (91-188 fills bound; 102 in the replay), A1 (89.2 bp), A5 (mean $-0.0134 vs benchmark $-0.0167), A6 (1 unresolved).",
+  "decided_utc": "2026-12-12",
+  "failed_rules": [
+    "A2",
+    "A3",
+    "A4"
+  ],
+  "passed_rules": [
+    "A0",
+    "A1",
+    "A5",
+    "A6"
+  ],
+  "sample": {
+    "documented_fills": 102,
+    "conservative_fills": 102,
+    "benchmark_trades": 1022
+  },
+  "net_usd": {
+    "documented": -1.3687,
+    "conservative": -3.4218,
+    "benchmark_mean_documented": -0.0167
+  },
+  "data": "adjusted SIP (owner D_PRICES.json); this favours the rule slightly, and it still failed",
+  "next": "none within 005: no tuning, no second variant (spec section 4). Validation and final data were never read. No order follows."
+}

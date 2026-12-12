@@ -1,0 +1,9 @@
+{
+ "experiment_id": "005_etf_pullback_swing",
+ "decision": "O4",
+ "status": "APPROVED",
+ "date": "2026-12-12",
+ "owner_words": "Yes, approve O4",
+ "scope": "one development scoring run (A1-A6) on the stored 2016-2021 adjusted SIP bars for SPY, QQQ, IWM, DIA under SPEC_LOCK.json and D_PRICES.json. Validation, final data and orders stay outside this approval.",
+ "recorded_by": "Claude, at the owner's request in chat"
+}

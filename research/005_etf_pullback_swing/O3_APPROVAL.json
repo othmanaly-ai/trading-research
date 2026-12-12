@@ -1,0 +1,9 @@
+{
+ "experiment_id": "005_etf_pullback_swing",
+ "decision": "O3",
+ "status": "APPROVED",
+ "date": "2026-12-12",
+ "owner_words": "Yes, approve O3",
+ "scope": "one A0 counts-only run on the stored 2016-2021 development bars for SPY, QQQ, IWM, DIA, under SPEC_LOCK.json; no exit or result is computed. O4, validation, final data and orders stay outside this approval.",
+ "recorded_by": "Claude, at the owner's request in chat"
+}

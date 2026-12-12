@@ -1,0 +1,11 @@
+{
+ "experiment_id": "005_etf_pullback_swing",
+ "decision": "price data for scoring (resolves the spec's section 2 vs 3.1 contradiction)",
+ "status": "DECIDED",
+ "date": "2026-12-12",
+ "owner_words": "Use adjusted prices",
+ "choice": "data/history/<SYM>/sip/all (Alpaca adjustment `all`, split and dividend adjusted), as spec 3.1 names and SPEC_LOCK.json hashes",
+ "known_bias": "Adjusted prices remove ex-dividend drops, so a trade held over an ex-dividend date is not charged that drop. This slightly favours the rule; section 2's statement that raw prices bias against the rule does not hold for this run. Report it with any result.",
+ "not_approved": "O4 (development scoring run), validation, final data, orders",
+ "recorded_by": "Claude, at the owner's request in chat; SPEC.md unchanged so the lock holds"
+}

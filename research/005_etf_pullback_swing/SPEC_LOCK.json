@@ -1,0 +1,20 @@
+{
+ "experiment_id": "005_etf_pullback_swing",
+ "spec_version": "DRAFT r1 with O1 and O2 recorded (approved as written)",
+ "spec_path": "research/005_etf_pullback_swing/SPEC.md",
+ "spec_sha256": "6b7197f3df84d5bd30f3b57403123d0831be4ef52972fe0c23ec98f1ed90d4db",
+ "approved": "owner 2026-12-12, in chat: O1 'Yes, approve O1' (overnight and weekend holds, research only); O2 'Yes, approve O2' (this SPEC.md as written). O3 (A0 counts-only check) and O4 (one development run) are NOT approved. The spec text still reads 'NOT APPROVED' on line 3 because the approved bytes are locked unchanged.",
+ "periods": "development 2016-01-04 to 2021-12-31 only; validation and final stay locked",
+ "orders": "none: no paper or live order is authorized by this lock",
+ "data_sha256": {
+  "data/history/SPY/sip/all/daily.csv": "fe48e1505bc12ab8abdace2b72b5749cf19b50525a8a3ec1fc9bcdbead9fa96f",
+  "data/history/SPY/sip/all/manifest.json": "059d596915fb6c02961412292cdc02e5f0d86eb58ccb5dd67ff728e655cb65ac",
+  "data/history/QQQ/sip/all/daily.csv": "2241a10b335f5e315aafbff89a0117d58c4777508c21b543d7069f96ed035bba",
+  "data/history/QQQ/sip/all/manifest.json": "2a0b90a8564515f0e12881ea030b9d1c001de7ddbfdd4e076ff9de615356a0b5",
+  "data/history/IWM/sip/all/daily.csv": "dbdc32c02f4c087c5300e9763113c284f3efb365c32ced3215bad97578ec5cb3",
+  "data/history/IWM/sip/all/manifest.json": "31f2bfcd8310293ff620397f2d693bc50d8b81c7b1cc2c2cef87a5414b39d524",
+  "data/history/DIA/sip/all/daily.csv": "7c1d6d38159bc2fd45d3eb5d5b2339919b9f1f6fbfae9be0a7c29e39b7b118a9",
+  "data/history/DIA/sip/all/manifest.json": "ac47afd6d6d98cf24aacef4f6d1ef96197148e9c788b3d98b6dcf5cabaf6655a"
+ },
+ "change_policy": "Any change to SPEC.md breaks this lock and the runner must refuse. Never edit this file to match; record a new version instead."
+}
