@@ -1,0 +1,444 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T18:30:14+00:00",
+  "title": "Design System: Strategy City · Live Trading (Night Observatory)",
+  "extensions": {
+    "scope": {
+      "selector": ".obs",
+      "appliesTo": "src/components/LiveTradingView.tsx (non-demo)",
+      "note": "Surface-scoped world; the rest of the app keeps the graphite theme in src/theme.css."
+    },
+    "colorMeta": {
+      "plate-navy": {
+        "role": "neutral",
+        "displayName": "Plate Navy",
+        "canonical": "#060a14",
+        "tonalRamp": [
+          "oklch(15% 0.014 265)",
+          "oklch(25% 0.019 265)",
+          "oklch(35% 0.023 265)",
+          "oklch(45% 0.027 265)",
+          "oklch(55% 0.030 265)",
+          "oklch(65% 0.027 265)",
+          "oklch(80% 0.021 265)",
+          "oklch(95% 0.014 265)"
+        ]
+      },
+      "plate-sunk": {
+        "role": "neutral",
+        "displayName": "Sunk Plate",
+        "canonical": "#040710",
+        "tonalRamp": [
+          "oklch(15% 0.011 265)",
+          "oklch(25% 0.016 265)",
+          "oklch(35% 0.019 265)",
+          "oklch(45% 0.022 265)",
+          "oklch(55% 0.025 265)",
+          "oklch(65% 0.022 265)",
+          "oklch(80% 0.017 265)",
+          "oklch(95% 0.011 265)"
+        ]
+      },
+      "plate": {
+        "role": "neutral",
+        "displayName": "Observing Plate",
+        "canonical": "#0a1122",
+        "tonalRamp": [
+          "oklch(15% 0.016 265)",
+          "oklch(25% 0.022 265)",
+          "oklch(35% 0.027 265)",
+          "oklch(45% 0.031 265)",
+          "oklch(55% 0.035 265)",
+          "oklch(65% 0.031 265)",
+          "oklch(80% 0.024 265)",
+          "oklch(95% 0.016 265)"
+        ]
+      },
+      "plate-raised": {
+        "role": "neutral",
+        "displayName": "Raised Plate",
+        "canonical": "#0d1528",
+        "tonalRamp": [
+          "oklch(15% 0.016 265)",
+          "oklch(25% 0.022 265)",
+          "oklch(35% 0.027 265)",
+          "oklch(45% 0.031 265)",
+          "oklch(55% 0.035 265)",
+          "oklch(65% 0.031 265)",
+          "oklch(80% 0.024 265)",
+          "oklch(95% 0.016 265)"
+        ]
+      },
+      "plate-high": {
+        "role": "neutral",
+        "displayName": "High Plate",
+        "canonical": "#121c33",
+        "tonalRamp": [
+          "oklch(15% 0.018 265)",
+          "oklch(25% 0.025 265)",
+          "oklch(35% 0.030 265)",
+          "oklch(45% 0.035 265)",
+          "oklch(55% 0.040 265)",
+          "oklch(65% 0.035 265)",
+          "oklch(80% 0.028 265)",
+          "oklch(95% 0.018 265)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline Rule",
+        "canonical": "#18223c",
+        "tonalRamp": [
+          "oklch(15% 0.018 265)",
+          "oklch(25% 0.025 265)",
+          "oklch(35% 0.030 265)",
+          "oklch(45% 0.035 265)",
+          "oklch(55% 0.040 265)",
+          "oklch(65% 0.035 265)",
+          "oklch(80% 0.028 265)",
+          "oklch(95% 0.018 265)"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#24304f",
+        "tonalRamp": [
+          "oklch(15% 0.023 265)",
+          "oklch(25% 0.031 265)",
+          "oklch(35% 0.038 265)",
+          "oklch(45% 0.044 265)",
+          "oklch(55% 0.050 265)",
+          "oklch(65% 0.044 265)",
+          "oklch(80% 0.035 265)",
+          "oklch(95% 0.023 265)"
+        ]
+      },
+      "chalk": {
+        "role": "neutral",
+        "displayName": "Chalk Ink",
+        "canonical": "#e8ecf4",
+        "tonalRamp": [
+          "oklch(15% 0.006 265)",
+          "oklch(25% 0.007 265)",
+          "oklch(35% 0.009 265)",
+          "oklch(45% 0.011 265)",
+          "oklch(55% 0.012 265)",
+          "oklch(65% 0.011 265)",
+          "oklch(80% 0.008 265)",
+          "oklch(95% 0.006 265)"
+        ]
+      },
+      "chalk-dim": {
+        "role": "neutral",
+        "displayName": "Dim Chalk",
+        "canonical": "#b9c2d6",
+        "tonalRamp": [
+          "oklch(15% 0.014 265)",
+          "oklch(25% 0.019 265)",
+          "oklch(35% 0.023 265)",
+          "oklch(45% 0.027 265)",
+          "oklch(55% 0.030 265)",
+          "oklch(65% 0.027 265)",
+          "oklch(80% 0.021 265)",
+          "oklch(95% 0.014 265)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Night Grey",
+        "canonical": "#8a96b2",
+        "tonalRamp": [
+          "oklch(15% 0.018 265)",
+          "oklch(25% 0.025 265)",
+          "oklch(35% 0.030 265)",
+          "oklch(45% 0.035 265)",
+          "oklch(55% 0.040 265)",
+          "oklch(65% 0.035 265)",
+          "oklch(80% 0.028 265)",
+          "oklch(95% 0.018 265)"
+        ]
+      },
+      "flashlight-amber": {
+        "role": "primary",
+        "displayName": "Red-Flashlight Amber",
+        "canonical": "#ff9466",
+        "tonalRamp": [
+          "oklch(15% 0.073 45)",
+          "oklch(25% 0.100 45)",
+          "oklch(35% 0.122 45)",
+          "oklch(45% 0.142 45)",
+          "oklch(55% 0.160 45)",
+          "oklch(65% 0.142 45)",
+          "oklch(80% 0.111 45)",
+          "oklch(95% 0.073 45)"
+        ]
+      },
+      "amber-ink": {
+        "role": "primary",
+        "displayName": "Ember Ink",
+        "canonical": "#2a1205",
+        "tonalRamp": [
+          "oklch(15% 0.023 45)",
+          "oklch(25% 0.031 45)",
+          "oklch(35% 0.038 45)",
+          "oklch(45% 0.044 45)",
+          "oklch(55% 0.050 45)",
+          "oklch(65% 0.044 45)",
+          "oklch(80% 0.035 45)",
+          "oklch(95% 0.023 45)"
+        ]
+      },
+      "buy-teal": {
+        "role": "secondary",
+        "displayName": "BUY Teal",
+        "canonical": "#2dd4bf",
+        "tonalRamp": [
+          "oklch(15% 0.060 180)",
+          "oklch(25% 0.081 180)",
+          "oklch(35% 0.099 180)",
+          "oklch(45% 0.115 180)",
+          "oklch(55% 0.130 180)",
+          "oklch(65% 0.115 180)",
+          "oklch(80% 0.090 180)",
+          "oklch(95% 0.060 180)"
+        ]
+      },
+      "sell-red": {
+        "role": "secondary",
+        "displayName": "SELL Red",
+        "canonical": "#f87171",
+        "tonalRamp": [
+          "oklch(15% 0.073 22)",
+          "oklch(25% 0.100 22)",
+          "oklch(35% 0.122 22)",
+          "oklch(45% 0.142 22)",
+          "oklch(55% 0.160 22)",
+          "oklch(65% 0.142 22)",
+          "oklch(80% 0.111 22)",
+          "oklch(95% 0.073 22)"
+        ]
+      },
+      "warn-gold": {
+        "role": "tertiary",
+        "displayName": "Stale Gold",
+        "canonical": "#ffb547",
+        "tonalRamp": [
+          "oklch(15% 0.069 75)",
+          "oklch(25% 0.093 75)",
+          "oklch(35% 0.114 75)",
+          "oklch(45% 0.133 75)",
+          "oklch(55% 0.150 75)",
+          "oklch(65% 0.133 75)",
+          "oklch(80% 0.104 75)",
+          "oklch(95% 0.069 75)"
+        ]
+      },
+      "fill-periwinkle": {
+        "role": "tertiary",
+        "displayName": "Fill Periwinkle",
+        "canonical": "#9fb4e8",
+        "tonalRamp": [
+          "oklch(15% 0.032 270)",
+          "oklch(25% 0.044 270)",
+          "oklch(35% 0.053 270)",
+          "oklch(45% 0.062 270)",
+          "oklch(55% 0.070 270)",
+          "oklch(65% 0.062 270)",
+          "oklch(80% 0.049 270)",
+          "oklch(95% 0.032 270)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display figure",
+        "purpose": "One net figure per source in the plate headline."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title."
+      },
+      "reading": {
+        "displayName": "Well reading",
+        "purpose": "Live readouts floating on the Signal Well."
+      },
+      "title": {
+        "displayName": "Section title",
+        "purpose": "Section headings with an inline muted qualifier."
+      },
+      "body-lead": {
+        "displayName": "Band sentence",
+        "purpose": "The decision band."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Status line, sub-lines, tables, captions."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Prices, times, key-value values."
+      },
+      "label": {
+        "displayName": "Source label",
+        "purpose": "LIVE / PAPER / REPLAY tags."
+      }
+    },
+    "shadows": [
+      {
+        "name": "attention-ring",
+        "value": "inset 0 0 0 1px rgba(255, 148, 102, 0.55)",
+        "purpose": "Selected signal row."
+      }
+    ],
+    "motion": [
+      {
+        "name": "signal-arrive",
+        "value": "td-arrive 2.6s cubic-bezier(.16, 1, .3, 1) 1",
+        "purpose": "A newly observed signal row glows in from 28% amber; off under reduced motion."
+      },
+      {
+        "name": "marker-pulse",
+        "value": "td-pulse 1.1s ease-in-out 4",
+        "purpose": "The new signal's chart marker pulses four times; off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "log-compact",
+        "value": "1100px"
+      },
+      {
+        "name": "single-column",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Inherited primary action (Save plan) under the amber accent.",
+      "html": "<button class=\"ds-btn-primary\">Save plan</button>",
+      "css": ".ds-btn-primary{font-family:'Obs Sans','Segoe UI',system-ui,sans-serif;background:#ff9466;color:#2a1205;border:1px solid #ff9466;border-radius:6px;padding:6px 12px;min-height:32px;font-weight:650;cursor:pointer;transition:background-color .15s ease,transform .08s ease}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:2px solid #ff9466;outline-offset:2px}"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Outlined mono pill for symbol, timeframe and signal source in the top line.",
+      "html": "<span class=\"ds-chip\">BTC/USD · 5m</span>",
+      "css": ".ds-chip{font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:12px;padding:3px 9px;border:1px solid #24304f;border-radius:999px;color:#b9c2d6;background:transparent}"
+    },
+    {
+      "name": "Period Toggle",
+      "kind": "nav",
+      "refersTo": "period-toggle",
+      "description": "Pill segmented control for the headline period; the chosen option is a chalk pill.",
+      "html": "<div class=\"ds-pills\"><button class=\"on\">Today</button><button>7 days</button><button>All</button></div>",
+      "css": ".ds-pills{display:inline-flex;border:1px solid #24304f;border-radius:999px;padding:3px;background:#040710}.ds-pills button{font-family:'Obs Sans','Segoe UI',system-ui,sans-serif;background:none;border:0;color:#8a96b2;padding:5px 14px;border-radius:999px;font-size:12px;font-weight:500;cursor:pointer}.ds-pills button:hover:not(.on){color:#e8ecf4}.ds-pills button.on{background:#e8ecf4;color:#060a14;font-weight:600}.ds-pills button:focus-visible{outline:2px solid #ff9466;outline-offset:2px}"
+    },
+    {
+      "name": "Source Tag",
+      "kind": "chip",
+      "refersTo": "source-tag",
+      "description": "Mono label naming the record source; each source keeps its own tint.",
+      "html": "<span class=\"ds-tag ds-live\">LIVE</span> <span class=\"ds-tag ds-paper\">PAPER</span> <span class=\"ds-tag ds-replay\">REPLAY</span>",
+      "css": ".ds-tag{font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:11px;font-weight:600;letter-spacing:.08em;padding:2px 7px;border-radius:5px;background:#121c33;color:#e8ecf4}.ds-live{color:#fca5a5;background:rgba(248,113,113,.12)}.ds-paper{color:#bfd0f5;background:rgba(159,180,232,.12)}.ds-replay{color:#d6c7ff;background:rgba(196,167,255,.12)}"
+    },
+    {
+      "name": "Decision Band",
+      "kind": "custom",
+      "refersTo": "decision-band",
+      "description": "Full-width ruled sentence of what the well says now, with a pressure meter; warm variant shown.",
+      "html": "<p class=\"ds-band\"><span class=\"ds-meter\"><i style=\"width:62%\"></i></span><span><b>Pressure 0.62</b> · price $41.20 above the stop</span></p>",
+      "css": ".ds-band{font-family:'Obs Sans','Segoe UI',system-ui,sans-serif;display:flex;align-items:center;gap:14px;padding:11px 20px;margin:0;border-top:1px solid #18223c;background:rgba(255,148,102,.07);color:#ffd2bd;font-size:14px}.ds-band b{font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#ff9466;font-weight:600}.ds-meter{width:120px;height:4px;border-radius:2px;background:#24304f;overflow:hidden;flex:none}.ds-meter i{display:block;height:100%;background:#ff9466}"
+    },
+    {
+      "name": "Signal Row",
+      "kind": "custom",
+      "refersTo": "signal-row",
+      "description": "Ruled full-width row button in the signal feed; side badge always carries its word.",
+      "html": "<button class=\"ds-sig ds-buy\"><span class=\"ds-side\">BUY</span><span class=\"ds-time\">14:35</span><span class=\"ds-px\">97,412.50</span><span class=\"ds-dec\">logged, no order</span><span class=\"ds-stop\">stop 97,180.00</span></button>",
+      "css": ".ds-sig{font-family:'Obs Sans','Segoe UI',system-ui,sans-serif;width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:3px 10px;text-align:left;background:#060a14;border:0;border-top:1px solid #18223c;border-radius:0;color:#e8ecf4;padding:10px 16px;cursor:pointer}.ds-sig:hover{background:#0d1528}.ds-sig:focus-visible{outline:2px solid #ff9466;outline-offset:2px}.ds-sig.on{background:rgba(255,148,102,.08);box-shadow:inset 0 0 0 1px rgba(255,148,102,.55)}.ds-side{grid-row:span 2;align-self:center;font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 0;border-radius:4px;text-align:center}.ds-buy .ds-side{color:#2dd4bf;background:rgba(45,212,191,.10)}.ds-time{font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:12px;color:#b9c2d6}.ds-px{font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:13px;text-align:right}.ds-dec{grid-column:2;font-size:11px;color:#8a96b2}.ds-stop{font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;grid-column:3;font-size:11px;color:#8a96b2;text-align:right}"
+    },
+    {
+      "name": "State Pill",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Position state for a source book; amber while an order works or a position is open.",
+      "html": "<span class=\"ds-state ds-working\">IN POSITION</span> <span class=\"ds-state\">NO RECORD</span>",
+      "css": ".ds-state{font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid #24304f;color:#8a96b2}.ds-working{color:#ff9466;border-color:rgba(255,148,102,.5)}"
+    },
+    {
+      "name": "Well Callout",
+      "kind": "card",
+      "refersTo": "well-callout",
+      "description": "Translucent overlay inside the Signal Well; its mono link jumps to the last signal's candle.",
+      "html": "<div class=\"ds-call\"><span><b>LAST SELL</b> 97,020.00 · 13:55</span><button>Find this candle</button></div>",
+      "css": ".ds-call{font-family:'Obs Sans','Segoe UI',system-ui,sans-serif;display:grid;gap:4px;max-width:380px;padding:10px 12px;border:1px solid #24304f;border-radius:8px;background:rgba(4,7,16,.84);font-size:12px;color:#b9c2d6}.ds-call b{color:#f87171}.ds-call button{all:unset;cursor:pointer;color:#e8ecf4;font-family:'Obs Mono',Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:12px}.ds-call button:hover{color:#ff9466}.ds-call button:focus-visible{outline:2px solid #ff9466;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Observatory",
+    "overview": "**Scope.** This is a surface-scoped world, not a whole-app replacement. It applies only inside the `.obs` class, which `LiveTradingView.tsx` puts on the Live Trading & journal view when real records are shown (the demo variant renders without `.obs` and so keeps the graphite look). Every token here is declared on `.obs` in `src/components/TradingDesk.css` and overrides the same-named custom properties of the incumbent graphite theme in `src/theme.css` only inside that scope. The rest of Strategy City (city, research desk, studio, other views) keeps graphite. Do not lift these tokens onto `:root`.\n\nThe desk reads as a night of observing: the market is the sky, the UT Bot stop is the pole, each signal a logged transit. Content sits directly on a near-black navy plate and is divided by hairline rules, not boxed into cards. Ink is chalk-white, annotations and the observer's attention are marked in a red-flashlight amber, and the only stars on the page live inside the Signal Well, a canvas of long-exposure trails spiralling toward the stop. Density is high and quiet: small sans text, every figure in a tabular mono, one large mono headline figure per source.\n\nThe world rejects the exchange-terminal arrangement of boxed panels and neon. Direction is carried by words and signs, not by colour alone.",
+    "keyCharacteristics": [
+      "Near-black navy plate with hairline rules instead of card boxes.",
+      "Chalk ink; amber marks attention (selection, focus, active marker, the decision band).",
+      "Teal and red belong to BUY and SELL, always beside the word.",
+      "Geist (as \"Obs Sans\") for text, Geist Mono (as \"Obs Mono\") for every figure, tabular numerals.",
+      "Stars, glow and particles only inside the Signal Well.",
+      "One authored motion: a newly observed signal glows in; statistics never animate."
+    ],
+    "rules": [
+      {
+        "name": "The Flashlight Rule",
+        "body": "Amber marks where the observer is looking: focus, selection, the active marker and the current decision. It is never a fill for a large area except the decision band's tint (7% warm, 16% hot).",
+        "section": "colors"
+      },
+      {
+        "name": "The Worded Side Rule",
+        "body": "Teal means BUY and red means SELL, and each appears with its word or on its own marker. Profit and loss figures stay chalk; the sign carries direction.",
+        "section": "colors"
+      },
+      {
+        "name": "The Separate Sources Rule",
+        "body": "LIVE, PAPER and REPLAY each carry their own tag tint (LIVE red-pink on 12% red, PAPER periwinkle on 12% periwinkle, REPLAY violet on 12% violet) and are never merged into one figure.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Figures Rule",
+        "body": "Every number, input, time, table cell and definition value inside `.obs` is set in Obs Mono with tabular numerals. Free-text areas stay in Obs Sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Plate Rule",
+        "body": "Sections sit on the plate and are divided by 1px rules. Bordered, rounded boxes are reserved for overlays inside the well and the expanded raw record.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Stars-in-the-Well Rule",
+        "body": "Starfield, trails and additive glow exist only on the Signal Well canvas.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** scope every rule and token under `.obs`; the rest of the app stays graphite.",
+      "**Do** divide sections with 1px Hairline Rule borders on the bare plate.",
+      "**Do** set every figure in Obs Mono with tabular numerals.",
+      "**Do** keep P&L figures in chalk and let the sign carry direction.",
+      "**Do** pair BUY Teal and SELL Red with the word or the side's own marker.",
+      "**Do** keep amber for attention: focus, selection, the active marker, the current decision.",
+      "**Do** give LIVE, PAPER and REPLAY their own tags and never merge them.",
+      "**Do** honour `prefers-reduced-motion` for every authored motion."
+    ],
+    "donts": [
+      "**Don't** wrap sections in filled, shadowed or rounded card boxes.",
+      "**Don't** put stars, particles or glow anywhere outside the Signal Well.",
+      "**Don't** colour profit teal or loss red.",
+      "**Don't** animate statistics or headline figures.",
+      "**Don't** apply the Night Observatory tokens to `:root` or to other views."
+    ]
+  }
+}

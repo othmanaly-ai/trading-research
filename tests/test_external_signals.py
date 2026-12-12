@@ -91,7 +91,7 @@ def test_receiver_auth_and_end_to_end_view(receiver, monkeypatch, capsys):
     assert post(hook, b"not a signal") == 422
     for body in (msg(exchange="TEST", test=True), msg(exchange="TEST", test=True), json.dumps({"source": "BullishAlgo", "test": True}).encode()):
         post(hook, body)                                                  # TEST BUY, its repeat, and a TEST invalid
-    monkeypatch.setattr(view, "_bars", lambda now: ([{"t": BAR, "o": 1, "h": 2, "l": 0.5, "c": 1.5}], None))
+    monkeypatch.setattr(view, "_bars", lambda now, symbol: ([{"t": BAR, "o": 1, "h": 2, "l": 0.5, "c": 1.5}], None))
     v = view.collect(path, now=datetime(2026, 12, 11, 15, tzinfo=timezone.utc))
     assert v["status"] == "CONNECTED" and v["real_alert_received"]
     assert [a["symbol"] for a in v["alerts"]] == ["ETHUSD", "BTCUSD"]   # test alerts never in the real history
@@ -100,10 +100,14 @@ def test_receiver_auth_and_end_to_end_view(receiver, monkeypatch, capsys):
     assert {a["is_test"] for a in v["tests"]} == {True} and len(v["tests"]) == 2
     assert any(not a["valid"] for a in v["tests"]) and v["rejected"][0]["raw"] == "not a signal"
     assert "hook-test" not in capsys.readouterr().out                    # the receiver never logs the webhook token
+    eth = view.collect(path, now=datetime(2026, 12, 11, 15, tzinfo=timezone.utc), symbol="ETH/USD")
+    assert eth["chart"]["symbol"] == "ETH/USD" and eth["alerts"][0]["marker"] == BAR   # the ETHUSD alert, now on its chart
+    assert eth["alerts"][1]["marker"] is None and "the chart is ETH/USD" in eth["alerts"][1]["marker_reason"]
+    assert view.collect(path, symbol="NOPE/USD")["chart"]["symbol"] == "BTC/USD"        # unknown coins fall back
 
 
 def test_view_without_receiver(tmp_path, monkeypatch):
-    monkeypatch.setattr(view, "_bars", lambda now: ([], None))
+    monkeypatch.setattr(view, "_bars", lambda now, symbol: ([], None))
     assert view.collect(tmp_path / "none.json")["status"] == "NOT_CONFIGURED"
     (tmp_path / "r.json").write_text(json.dumps({"url": "http://127.0.0.1:9", "read_token": "x"}))
     assert view.collect(tmp_path / "r.json")["status"] == "UNREACHABLE"

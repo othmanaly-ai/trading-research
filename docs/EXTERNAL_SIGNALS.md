@@ -10,7 +10,9 @@ the indicator works. Nothing here imports broker or order code; the receiver hol
 
 The panel also draws **UT Bot** arrows (the free, open-source "UT Bot Alerts" by QuantNomad; default settings key 1,
 ATR 10, close) computed by Trading City itself from the same public BTC/USD 5-minute candles, on closed candles only,
-with no arrows during a 30-candle warm-up. They are violet diamonds with a dotted trailing-stop line and their own list,
+with no arrows during a 30-candle warm-up. A "Coin on the chart" picker switches the chart and the UT Bot arrows between
+the 36 USD coins with free 5-minute bars on Alpaca (`COINS` in the view; meme coins DOGE, SHIB, PEPE, BONK, WIF, TRUMP;
+checked 2026-12-11). TradingView lists many more coins on other exchanges; those have no free source here. They are violet diamonds with a dotted trailing-stop line and their own list,
 labelled "computed locally". They are not BullishAlgo and not TradingView alerts; they are display only, never fed to a
 strategy or an order, and not evidence that the arrows make money. Code: `ut_bot()` in
 `trading/dashboard/external_signals_view.py`. Small differences from TradingView's arrows are expected: different

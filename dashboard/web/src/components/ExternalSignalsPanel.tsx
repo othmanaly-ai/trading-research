@@ -13,14 +13,16 @@ interface UtBot { label: string; key_value: number; atr_period: number; warmup_b
   signals: Ut[]; stop: { t: string; stop: number }[] }
 interface Data { ut_bot: UtBot; label: string; orders: string; status: string; status_detail: string; checked_utc: string; latest: Alert | null;
   alerts: Alert[]; tests: Alert[]; rejected: Alert[]; real_alert_received: boolean;
-  chart: { symbol: string; timeframe: string; source: string; bars: Bar[]; error: string | null } }
+  chart: { symbol: string; coins: string[]; meme: string[]; timeframe: string; source: string; bars: Bar[]; error: string | null } }
 
 const GOOD = "#14b8a6", BAD = "#f87171", WARN = "#eab308", TEST = "#94a3b8", UT = "#a78bfa";
 const t = (s?: string | null) => (s ? new Date(s).toLocaleString("en-US", { timeZone: "America/New_York", hour12: false,
   month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " ET" : "—");
 const W = 760, H = 260, P = { l: 64, r: 24, t: 18, b: 26 };
 
-function Chart({ bars, alerts, sel, onPick, ut, uSel, onPickU }: { bars: Bar[]; alerts: Alert[]; sel: number | null;
+const px = (p: number) => (p >= 1000 ? p.toFixed(0) : p.toPrecision(5));   // meme coins trade far below $1
+
+function Chart({ symbol, bars, alerts, sel, onPick, ut, uSel, onPickU }: { symbol: string; bars: Bar[]; alerts: Alert[]; sel: number | null;
   onPick: (id: number) => void; ut: UtBot; uSel: string | null; onPickU: (t: string) => void }) {
   if (!bars.length) return <p className="small muted">No candles to draw.</p>;
   const lo = Math.min(...bars.map((b) => b.l)), hi = Math.max(...bars.map((b) => b.h)), span = hi - lo || 1;
@@ -30,9 +32,9 @@ function Chart({ bars, alerts, sel, onPick, ut, uSel, onPickU }: { bars: Bar[]; 
   const stopPath = ut.stop.filter((p) => idx.has(p.t) && p.stop >= lo && p.stop <= hi)
     .map((p, k) => `${k ? "L" : "M"}${x(idx.get(p.t)!).toFixed(1)},${y(p.stop).toFixed(1)}`).join("");
   return (<svg viewBox={`0 0 ${W} ${H}`} role="img" style={{ width: "100%", maxWidth: W }}
-    aria-label={`BTC/USD 5-minute candles, last ${bars.length}, with ${marks.length} alert markers`}>
+    aria-label={`${symbol} 5-minute candles, last ${bars.length}, with ${marks.length} alert markers`}>
     {[lo, (lo + hi) / 2, hi].map((p) => <g key={p}><line x1={P.l} x2={W - P.r} y1={y(p)} y2={y(p)} className="grid" />
-      <text x={P.l - 6} y={y(p) + 4} className="axis" textAnchor="end">{p.toFixed(0)}</text></g>)}
+      <text x={P.l - 6} y={y(p) + 4} className="axis" textAnchor="end">{px(p)}</text></g>)}
     <text x={P.l} y={H - 6} className="axis">{t(bars[0].t)}</text>
     <text x={W - P.r} y={H - 6} className="axis" textAnchor="end">{t(bars[bars.length - 1].t)}</text>
     {bars.map((b, i) => { const up = b.c >= b.o; return <g key={b.t} stroke={up ? GOOD : BAD} fill={up ? GOOD : BAD}>
@@ -75,7 +77,8 @@ export default function ExternalSignalsPanel() {
   const [sel, setSel] = useState<number | null>(null);
   const [uSel, setUSel] = useState<string | null>(null);
   useEffect(() => { const h = setInterval(() => setTick((n) => n + 1), 15000); return () => clearInterval(h); }, []);
-  const { data, error } = useLiveJson<Data>("/api/external-signals", tick);
+  const [symbol, setSymbol] = useState("BTC/USD");
+  const { data, error } = useLiveJson<Data>(`/api/external-signals?symbol=${encodeURIComponent(symbol)}`, tick);
   if (error) return <div className="panel"><h3>External Signals</h3><p style={{ color: BAD }}>Unavailable: {error}</p></div>;
   if (!data) return <p className="empty panel">Loading external signals…</p>;
   const all = [...data.alerts, ...data.tests, ...data.rejected], picked = all.find((a) => a.id === sel) ?? null;
@@ -89,7 +92,15 @@ export default function ExternalSignalsPanel() {
       ? <>Latest real alert: <strong style={{ color: data.latest.signal === "BUY" ? GOOD : BAD }}>{data.latest.signal}</strong>{" "}
         {data.latest.exchange}:{data.latest.symbol} · {data.latest.timeframe} · alert {t(data.latest.alert_time_utc)} · received {t(data.latest.received_utc)}</>
       : <strong style={{ color: WARN }}>Waiting for the first real BullishAlgo alert. Until one arrives from TradingView, the connection is not confirmed live.</strong>}</p>
-    <Chart bars={data.chart.bars} alerts={[...data.alerts, ...data.tests]} sel={sel} onPick={(id) => { setSel(id); setUSel(null); }}
+    <p className="small"><label>Coin on the chart{" "}
+      <select value={symbol} onChange={(e) => { setSymbol(e.target.value); setSel(null); setUSel(null); }}>
+        <optgroup label="Coins">{data.chart.coins.filter((c) => !data.chart.meme.includes(c) && !/^(USD|PAXG)/.test(c))
+          .map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+        <optgroup label="Meme coins">{data.chart.meme.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+        <optgroup label="Stablecoins and gold token">{data.chart.coins.filter((c) => /^(USD|PAXG)/.test(c))
+          .map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+      </select></label>{" "}<span className="muted">{data.chart.coins.length} coins with free 5-minute data · showing {data.chart.symbol}</span></p>
+    <Chart symbol={data.chart.symbol} bars={data.chart.bars} alerts={[...data.alerts, ...data.tests]} sel={sel} onPick={(id) => { setSel(id); setUSel(null); }}
       ut={data.ut_bot} uSel={uSel} onPickU={(u) => { setUSel(u); setSel(null); }} />
     <p className="small muted">{data.chart.source}{data.chart.error && <span style={{ color: BAD }}> · {data.chart.error}</span>} ·
       filled triangles = real BullishAlgo BUY (green, below) / SELL (red, above); dashed grey = TEST; violet diamonds and dotted
@@ -103,7 +114,7 @@ export default function ExternalSignalsPanel() {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setUSel(u.t); setSel(null); } }}
         style={{ cursor: "pointer", outline: u.t === uSel ? `2px solid ${WARN}` : undefined }}>
         <td><strong style={{ color: u.signal === "BUY" ? GOOD : BAD }}>UT {u.signal}</strong></td><td>{t(u.t)}</td>
-        <td>{u.close}</td><td>{u.stop}</td></tr>)}</tbody></table></div>
+        <td>{px(u.close)}</td><td>{px(u.stop)}</td></tr>)}</tbody></table></div>
       : <p className="small muted">No UT Bot arrows in the drawn candles.</p>}
     {picked && <div className="panel" style={{ borderColor: WARN }}>
       <h4 style={{ marginTop: 0 }}>Alert #{picked.id} {picked.is_test && <span style={{ color: TEST }}>· TEST</span>}</h4>

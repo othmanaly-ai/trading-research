@@ -1,0 +1,99 @@
+{
+  "title": "Live trading & journal: choose the visual world",
+  "question": "The roll assigned Night Observatory. Keep it, take an alternate, or re-roll.",
+  "options": [
+    {
+      "id": "assigned", "kind": "assigned", "label": "Night Observatory", "kicker": "THE ROLL",
+      "lineage": "observatory night plates and observing logs",
+      "thesis": "The desk as a night of observing: the market is the sky, every signal a logged transit.",
+      "palette": ["#060a14", "#0d1528", "#e8ecf4", "#ff9466", "#2dd4bf", "#f87171"],
+      "materials": ["long-exposure star trails", "tabular log figures", "red-flashlight annotations"],
+      "viewport": "Big net P&L as the plate's headline, wide candle chart, feed as the observing log, the Signal Well as a star-trail vortex.",
+      "risk": "Turns into space-themed costume if stars leak beyond the well.",
+      "raised": [
+        {"from": "challenger-ikeda", "raise": "Every figure tabular and hairline-ruled; no decorative fills anywhere."},
+        {"from": "challenger-airport", "raise": "One next-decision band says in a sentence what the well means right now."},
+        {"from": "challenger-cassette", "raise": "Period figures live in one fixed band that never reflows when Today becomes All."},
+        {"from": "challenger-marketing", "raise": "Each headline figure sits beside the record that proves it."}
+      ],
+      "html": ".impeccable/mocks/decision/assigned.html"
+    },
+    {
+      "id": "model-pick", "kind": "pick", "label": "Storm Watch Desk", "kicker": "IMPECCABLE’S PICK",
+      "lineage": "severe-weather broadcast watch maps",
+      "thesis": "Signals issued like weather watches: pressure builds, a watch goes up, a warning fires.",
+      "palette": ["#07101c", "#122236", "#dfe8f2", "#fbbf24", "#2dd4bf", "#f87171"],
+      "materials": ["severity banding", "radar sweep", "watch box outlines"],
+      "viewport": "Watch banner across the top, radar-style well beside the chart, alerts as issued bulletins.",
+      "risk": "Familiar and literal: the tornado read is obvious, and severity colour can feel alarmist on a calm day.",
+      "html": ".impeccable/mocks/decision/model-pick.html"
+    },
+    {
+      "id": "challenger-saville", "kind": "challenger", "catalogId": "brand-identity-canon-saville-catalog-sleeve",
+      "label": "Catalog Sleeve", "verdict": "competitive",
+      "lineage": "factory records catalog sleeves",
+      "thesis": "Matte black, one white pulse plot of recent candles, every record numbered.",
+      "palette": ["#0a0a0b", "#f2f2f2", "#d9483b", "#2f9e8f", "#e5b33a"],
+      "materials": ["white hairline ridgelines", "colour-coded strips", "catalog numbers"],
+      "viewport": "Stacked ridgeline of the last 24 h dominates; figures and feed as numbered catalog entries.",
+      "case": "Strongest identity on the table; loses on clarity because coded labels make a beginner decode.",
+      "risk": "Coded labels fight the plain-language rule.",
+      "hero": "https://impeccable.style/worlds/cards/brand-identity-canon-saville-catalog-sleeve-hero.webp",
+      "html": ".impeccable/mocks/decision/challenger-saville.html"
+    },
+    {
+      "id": "challenger-atlas", "kind": "challenger", "catalogId": "notation-diagram-systems-star-atlas",
+      "label": "Star Atlas", "verdict": "competitive",
+      "lineage": "celestial star atlas charts",
+      "thesis": "Signals plotted as stars on a coordinate chart, size by strength.",
+      "palette": ["#0b1633", "#f4f1e8", "#ff6b4a", "#7aa2ff"],
+      "materials": ["coordinate gridlines", "magnitude dots", "italic serif names"],
+      "viewport": "A gridded chart plate with magnitude-scaled signal dots, a named-object index on the right.",
+      "case": "Close cousin of the roll; holds audience identification, but dot magnitude invents a strength the UT Bot does not compute.",
+      "risk": "Implies a signal strength that does not exist.",
+      "hero": "https://impeccable.style/worlds/cards/notation-diagram-systems-star-atlas-hero.webp",
+      "html": ".impeccable/mocks/decision/challenger-atlas.html"
+    },
+    {
+      "id": "challenger-ikeda", "kind": "challenger", "catalogId": "ikeda-datamatics", "label": "Datamatics", "verdict": "declined",
+      "lineage": "data-sublime installations", "thesis": "Barcode columns and sine lattices in pure black and white.",
+      "palette": ["#000000", "#ffffff"], "materials": ["barcode bars", "sine lattice"],
+      "viewport": "A barcode field of candles with numbers packed in the margin.",
+      "case": "No status colour is allowed, which breaks BUY/SELL and the pinned navy.", "risk": "Unreadable for a beginner.",
+      "kept": "Data-density discipline: tabular, hairline, no fills."
+    },
+    {
+      "id": "challenger-cassette", "kind": "challenger", "catalogId": "vernacular-ephemera-cassette-j-card", "label": "Mixtape J-card", "verdict": "declined",
+      "lineage": "hand-lettered cassette inlays", "thesis": "Side A / side B tracklists in ballpoint.",
+      "palette": ["#f4f2ec", "#1f3fbf", "#d8312b"], "materials": ["ballpoint", "lined inlay stock"],
+      "viewport": "Signals as a timed tracklist.", "case": "Light paper world contradicts the pinned near-black navy.", "risk": "Costume.",
+      "kept": "Budget discipline: the figures fit one fixed band."
+    },
+    {
+      "id": "challenger-marketing", "kind": "challenger", "catalogId": "digital-design-canon-monochrome-product-marketing", "label": "Monochrome Product", "verdict": "declined",
+      "lineage": "software marketing pages", "thesis": "Claim, then proof, in one neutral scale.",
+      "palette": ["#fafafa", "#111111", "#4f46e5"], "materials": ["neutral scale", "framed screenshots"],
+      "viewport": "Alternating claim/proof sections.", "case": "A persuade form on a working screen.", "risk": "Reads as an ad.",
+      "kept": "Claim-proof pairing: each figure beside its record."
+    },
+    {
+      "id": "challenger-airport", "kind": "challenger", "catalogId": "wayfinding-cartography-signage-terminal-yellow-wayfinding", "label": "Terminal Wayfinding", "verdict": "declined",
+      "lineage": "airport yellow signage", "thesis": "One yellow band per decision point.",
+      "palette": ["#ffd200", "#111111", "#ffffff"], "materials": ["yellow sign bands", "pictograms"],
+      "viewport": "A yellow band naming the next decision.", "case": "A yellow ground fights the pinned navy and status colours.", "risk": "Shouts.",
+      "kept": "One next-decision band in a single sentence."
+    }
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "canon": true,
+  "canonCard": {
+    "kind": "canon", "label": "The category standard",
+    "thesis": "A crypto exchange desk: dark panels, candle chart, order book rail, executed cleanly.",
+    "palette": ["#0b0e11", "#181a20", "#eaecef", "#0ecb81", "#f6465d"],
+    "materials": ["flat panels", "dense tables"],
+    "viewport": "Ticker bar, big chart centre, feed rail right, stats strip on top.",
+    "risk": "Indistinguishable from every exchange by design.",
+    "html": ".impeccable/mocks/decision/canon.html"
+  },
+  "steer": true
+}
